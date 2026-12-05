@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pro Inventory - Live Workspace</title>
 <meta name="theme-color" content="#073B25">
+<script>/* first visit without a saved login: show the landing page (index.html?app always opens the app) */
+try{if(!/[?&]app\b/.test(location.search)&&!localStorage.getItem("pi_skip_landing")&&!localStorage.getItem("pi_session")&&!sessionStorage.getItem("pi_session"))location.replace("landing.html")}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap">
@@ -22,6 +24,7 @@ try{var t=JSON.parse(localStorage.getItem("pi_theme_vars")||"null"),r=document.d
 <div id="loginPage" class="auth-box hidden">
     <div class="auth-brand"><span class="sb-logo"><svg class="ic"><use href="#i-boxes"/></svg></span><b class="notr">Pro Inventory</b></div>
     <h2>Inventory Login</h2>
+    <p style="margin:-6px 0 14px"><a href="landing.html" style="color:var(--primary,#0F3D2E)">✨ See what Pro Inventory can do</a></p>
     <input id="email" type="email" placeholder="Email" style="width:90%"><br>
     <input id="password" type="password" placeholder="Password" style="width:90%"><br><br>
     <button class="auth-btn" onclick="emailLogin()" style="width:45%">Login</button>

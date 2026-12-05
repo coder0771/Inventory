@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pro Inventory - run your whole business from one screen</title>
+<meta name="description" content="Stock, billing, customers, staff attendance, payroll and marketing in one app that owners and employees share. In English, Hindi and Marathi.">
+<meta name="theme-color" content="#0F3D2E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Hind:wght@400;500;600&display=swap">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<style>
+/* deep green, porcelain, slate and brass */
+:root {
+  --glaze: #0F3D2E;      /* deep bottle-green glaze */
+  --glaze-2: #155240;
+  --porcelain: #EEF1EC;  /* cool porcelain white */
+  --grout: #8A9490;
+  --brass: #C9A227;      /* tap and fitting brass */
+  --ink: #102019;
+  --rust: #B5452B;       /* broken item */
+  --line: rgba(238, 241, 236, .14);
+  --display: "Bricolage Grotesque", "Hind", system-ui, sans-serif;
+  --body: "Hind", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--glaze); color: var(--porcelain); font: 400 18px/1.6 var(--body); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+a { color: inherit; }
+h1, h2, h3 { font-family: var(--display); font-weight: 800; letter-spacing: -0.02em; margin: 0; }
+p { margin: 0; }
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--brass); outline-offset: 3px; border-radius: 6px; }
+
+/* ---------- top bar ---------- */
+.nav { position: fixed; inset: 0 0 auto 0; z-index: 30; display: flex; align-items: center; gap: 16px; padding: 14px clamp(16px, 4vw, 48px); transition: background .3s, backdrop-filter .3s; }
+.nav.solid { background: rgba(15, 61, 46, .82); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 10px; font: 800 20px var(--display); text-decoration: none; margin-right: auto; }
+.brand svg { width: 30px; height: 30px; }
+.langs { display: flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+.langs button { border: 0; background: none; color: var(--porcelain); padding: 4px 12px; border-radius: 999px; font-size: 15px; }
+.langs button[aria-pressed="true"] { background: var(--porcelain); color: var(--glaze); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 12px; padding: 13px 22px; font: 600 17px var(--body); text-decoration: none; transition: transform .15s ease, background .2s; will-change: transform; }
+.btn-brass { background: var(--brass); color: var(--ink); }
+.btn-brass:hover { background: #dbb43a; }
+.btn-line { background: transparent; color: var(--porcelain); box-shadow: inset 0 0 0 1.5px var(--porcelain); }
+.btn-line:hover { background: rgba(238, 241, 236, .08); }
+.btn:active { transform: scale(.97); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.nav .btn { padding: 9px 16px; font-size: 15px; }
+
+/* ---------- hero: a grid of blocks that adds up to a live chart ---------- */
+.hero { position: relative; height: 420vh; }
+.stage { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+#floor { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.scrim { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(90deg, rgba(15,61,46,.92) 0%, rgba(15,61,46,.72) 34%, rgba(15,61,46,0) 62%), linear-gradient(0deg, rgba(15,61,46,.7), rgba(15,61,46,0) 40%); transition: opacity .4s; }
+.hero-copy { position: absolute; left: clamp(16px, 5vw, 72px); bottom: clamp(28px, 9vh, 96px); max-width: 640px; z-index: 2; transition: opacity .4s, transform .4s; }
+.hero-copy h1 { font-size: clamp(42px, 6vw, 88px); line-height: .95; text-wrap: balance; text-shadow: 0 2px 30px rgba(8, 30, 22, .6); }
+.hero-copy p { margin-top: 20px; max-width: 34em; font-size: clamp(17px, 1.5vw, 20px); color: #d9e2dc; text-shadow: 0 1px 12px rgba(8, 30, 22, .8); }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.hint { margin-top: 18px; font-size: 15px; color: #b8c6be; display: flex; align-items: center; gap: 8px; }
+.hint i { display: inline-block; width: 22px; height: 34px; border: 2px solid #b8c6be; border-radius: 12px; position: relative; }
+.hint i::after { content: ""; position: absolute; left: 50%; top: 6px; width: 4px; height: 7px; margin-left: -2px; border-radius: 2px; background: #b8c6be; animation: wheel 1.8s infinite; }
+@keyframes wheel { 0% { transform: translateY(0); opacity: 1; } 80% { transform: translateY(12px); opacity: 0; } 100% { opacity: 0; } }
+.steps { position: absolute; right: clamp(16px, 5vw, 72px); top: 50%; transform: translateY(-50%); width: min(400px, 40vw); margin: 0; padding: 10px 22px; list-style: none; z-index: 2; background: rgba(10, 44, 33, .78); backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 22px; opacity: 0; transition: opacity .5s; }
+.steps.show { opacity: 1; }
+.steps li { display: grid; grid-template-columns: 44px 1fr; gap: 4px 14px; padding: 16px 0; opacity: .28; transition: opacity .4s, transform .4s; transform: translateX(14px); }
+.steps li.on { opacity: 1; transform: none; }
+.steps li.done { opacity: .55; transform: none; }
+.steps .num { grid-row: span 2; width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; font: 800 18px var(--display); background: rgba(238, 241, 236, .1); border: 1px solid var(--line); }
+.steps li.on .num { background: var(--brass); color: var(--ink); border-color: var(--brass); }
+.steps h3 { font-size: 26px; }
+.steps p { color: #c9d5ce; font-size: 16px; }
+.rail { position: absolute; right: clamp(16px, 5vw, 72px); bottom: 32px; width: min(380px, 40vw); height: 3px; background: var(--line); border-radius: 3px; z-index: 2; overflow: hidden; }
+.rail b { display: block; height: 100%; width: 0; background: var(--brass); }
+.stage .fallback { position: absolute; inset: 0; display: grid; place-items: center; color: #b8c6be; }
+
+/* ---------- sections ---------- */
+.wrap { width: min(1180px, 100% - 32px); margin: 0 auto; }
+section.block { padding: clamp(72px, 12vh, 140px) 0; position: relative; }
+.head { max-width: 680px; margin-bottom: 40px; }
+.head h2 { font-size: clamp(36px, 5vw, 64px); line-height: 1; }
+.head p { margin-top: 14px; color: #c9d5ce; font-size: 19px; }
+
+/* stock desk */
+.desk { background: var(--porcelain); color: var(--ink); border-radius: 28px 28px 0 0; }
+.desk .head p { color: #43544c; }
+.desk-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 28px; align-items: stretch; }
+.shelf-box { position: relative; min-height: 440px; border-radius: 20px; background: linear-gradient(#dfe5e0, #cfd7d1); overflow: hidden; }
+#shelf { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y; }
+#shelf.pointing { cursor: pointer; }
+.shelf-tag { position: absolute; left: 16px; top: 14px; background: var(--glaze); color: var(--porcelain); padding: 6px 12px; border-radius: 8px; font-size: 15px; z-index: 2; }
+.panel { display: flex; flex-direction: column; gap: 18px; }
+.reads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: #c7d0ca; border-radius: 16px; overflow: hidden; }
+.reads div { background: #f8faf7; padding: 14px 16px; }
+.reads small { display: block; color: #5b6b63; font-size: 15px; }
+.reads b { font: 800 40px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.reads .hold b { color: #9a7a10; }
+.reads .broken b { color: var(--rust); }
+.alert { padding: 12px 16px; border-radius: 12px; background: #e3ece6; color: #24493a; font-weight: 500; transition: background .3s, color .3s; }
+.alert.low { background: #f7e3dc; color: #8a2f19; }
+.acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.acts .btn { padding: 11px 16px; font-size: 16px; }
+.btn-glaze { background: var(--glaze); color: var(--porcelain); }
+.btn-glaze:hover { background: var(--glaze-2); }
+.btn-soft { background: #e2e8e3; color: var(--ink); }
+.btn-soft:hover { background: #d6ded8; }
+.log { list-style: none; margin: 0; padding: 0; border-top: 1px solid #cdd6d0; font-size: 16px; }
+.log li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #dde3de; animation: logIn .35s ease; }
+.log time { color: #6a7a72; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@keyframes logIn { from { opacity: 0; transform: translateY(-6px); } }
+.log-title { font: 600 15px var(--body); color: #5b6b63; margin-bottom: 4px; }
+
+/* staff day */
+.staff { background: var(--porcelain); color: var(--ink); }
+.staff-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 28px; }
+.staff .head p { color: #43544c; }
+.geo { position: relative; border-radius: 20px; background: #e2e8e3; overflow: hidden; touch-action: none; user-select: none; }
+.geo svg { display: block; width: 100%; height: auto; }
+.geo .status { position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; background: rgba(248, 250, 247, .94); border-radius: 14px; padding: 12px 14px; }
+.geo .status p { font-weight: 500; }
+.geo .status p.out { color: #8a2f19; }
+#pin { cursor: grab; }
+#pin:active { cursor: grabbing; }
+.phone { background: var(--ink); color: var(--porcelain); border-radius: 30px; padding: 18px; display: flex; flex-direction: column; gap: 12px; min-height: 100%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.phone-top { display: flex; justify-content: space-between; color: #9fb0a7; font-size: 14px; }
+.phone .empty { color: #8fa197; font-size: 16px; padding: 18px 0; }
+.note { background: #1d3229; border-radius: 16px; padding: 12px 14px; display: grid; grid-template-columns: 34px 1fr; gap: 2px 10px; animation: noteIn .5s cubic-bezier(.2, 1.4, .4, 1); }
+.note .ico { grid-row: span 2; font-size: 24px; line-height: 34px; }
+.note b { font-weight: 600; }
+.note small { color: #a9bab1; font-size: 15px; }
+@keyframes noteIn { from { opacity: 0; transform: translateY(-14px) scale(.96); } }
+.emp-acts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
+.ring { width: 54px; height: 54px; flex: none; }
+.ring circle { fill: none; stroke-width: 6; }
+.lunch-note { font-size: 15px; color: #5b6b63; }
+.day { list-style: none; margin: 56px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); position: relative; }
+.day::before { content: ""; position: absolute; left: 0; right: 0; top: 11px; height: 3px; background: #cdd6d0; }
+.day::after { content: ""; position: absolute; left: 0; top: 11px; height: 3px; width: var(--fill, 0%); background: var(--glaze); transition: width .2s linear; }
+.day li { position: relative; padding: 36px 14px 0 0; font-size: 16px; color: #43544c; }
+.day li::before { content: ""; position: absolute; left: 0; top: 4px; width: 17px; height: 17px; border-radius: 50%; background: var(--porcelain); border: 3px solid #b6c1ba; z-index: 1; transition: border-color .3s, background .3s; }
+.day li.lit::before { border-color: var(--glaze); background: var(--brass); }
+.day time { display: block; font: 800 24px var(--display); color: var(--ink); }
+.day-title { font: 800 26px var(--display); margin-top: 64px; }
+
+/* module wall: cards laid edge to edge */
+.wall { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: #0a2c21; padding: 6px; border-radius: 6px; }
+.tile { perspective: 900px; aspect-ratio: 1; border: 0; padding: 0; background: none; color: inherit; text-align: left; }
+.tile .in { display: block; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.3, 1.3, .5, 1); }
+.tile.flip .in { transform: rotateY(180deg); }
+.tile .face { position: absolute; inset: 0; backface-visibility: hidden; padding: clamp(14px, 2vw, 24px); display: flex; flex-direction: column; justify-content: space-between; border-radius: 3px; overflow: hidden; }
+.tile .front { background: var(--c, #e9ece7); color: var(--ink); }
+.tile .front::after { content: ""; position: absolute; inset: 0; background: linear-gradient(125deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 62%, rgba(255,255,255,.18) 100%); pointer-events: none; }
+.tile .front svg { width: 40px; height: 40px; }
+.tile .front h3 { font-size: clamp(19px, 2vw, 27px); line-height: 1.05; }
+.tile .back { background: var(--ink); color: var(--porcelain); transform: rotateY(180deg); font-size: clamp(15px, 1.3vw, 17px); justify-content: flex-start; gap: 10px; }
+.tile .back h3 { font-size: 19px; color: var(--brass); }
+
+/* closing */
+.close { text-align: left; padding-bottom: 60px; }
+.close h2 { font-size: clamp(48px, 9vw, 128px); line-height: .9; }
+.close p { margin-top: 18px; color: #c9d5ce; max-width: 34em; }
+footer { padding: 28px 0 40px; border-top: 1px solid var(--line); color: #9fb0a7; font-size: 15px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+
+/* follow-the-pointer glow (desktop) */
+.glow { position: fixed; width: 420px; height: 420px; margin: -210px 0 0 -210px; border-radius: 50%; pointer-events: none; z-index: 1; background: radial-gradient(circle, rgba(201, 162, 39, .14), rgba(201, 162, 39, 0) 65%); transition: opacity .3s; opacity: 0; }
+
+@media (max-width: 900px) {
+  .steps { top: 84px; transform: none; width: auto; left: 16px; right: 16px; }
+  .steps li { display: none; padding: 0; grid-template-columns: 40px 1fr; }
+  .steps li.on { display: grid; }
+  .steps .num { width: 40px; height: 40px; }
+  .steps h3 { font-size: 22px; }
+  .rail { left: 16px; right: 16px; width: auto; bottom: 18px; }
+  .hero-copy { bottom: 40px; right: 16px; }
+  .desk-grid, .staff-grid { grid-template-columns: 1fr; }
+  .shelf-box { min-height: 340px; }
+  .wall { grid-template-columns: repeat(2, 1fr); }
+  .day { grid-template-columns: 1fr; gap: 18px; }
+  .day::before, .day::after { left: 7px; right: auto; top: 0; bottom: 0; width: 3px; height: auto; }
+  .day::after { height: var(--fill, 0%); }
+  .day li { padding: 0 0 0 36px; }
+  .nav .login-txt { display: none; }
+  .glow { display: none; }
+}
+@media (max-width: 520px) { .langs button { padding: 4px 9px; } .brand span { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .hero { height: auto; }
+  .stage { position: relative; height: 100vh; }
+  .steps li { opacity: 1; transform: none; }
+  .tile .in, .note, .log li { transition: none; animation: none; }
+}
+</style>
+</head>
+<body>
+<div class="glow" id="glow" aria-hidden="true"></div>
+
+<header class="nav" id="nav">
+  <a class="brand" href="#top" aria-label="Pro Inventory home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="2" fill="#EEF1EC"/><rect x="17" y="3" width="12" height="12" rx="2" fill="#C9A227"/><rect x="3" y="17" width="12" height="12" rx="2" fill="#8A9490"/><rect x="17" y="17" width="12" height="12" rx="2" fill="#EEF1EC" opacity=".55"/></svg>
+    <span>Pro Inventory</span>
+  </a>
+  <div class="langs" role="group" aria-label="Language">
+    <button data-lang="en" aria-pressed="true">EN</button><button data-lang="hi" aria-pressed="false" lang="hi">हिं</button><button data-lang="mr" aria-pressed="false" lang="mr">मरा</button>
+  </div>
+  <a class="btn btn-brass go-app" href="index.html?app"><span data-t="login">Log in</span></a>
+</header>
+
+<main id="top">
+  <!-- 1. the business grid: move across it, click it, scroll to see it add up -->
+  <section class="hero" id="hero" aria-label="Pro Inventory">
+    <div class="stage">
+      <canvas id="floor" aria-hidden="true"></canvas>
+      <div class="scrim" id="scrim" aria-hidden="true"></div>
+      <div class="hero-copy" id="heroCopy">
+        <h1 data-t="h1">Your whole business. One live screen.</h1>
+        <p data-t="sub">Stock, billing, customers, staff attendance, payroll and marketing, in one app that owners and employees share. In English, हिंदी and मराठी.</p>
+        <div class="hero-actions">
+          <a class="btn btn-brass go-app" href="index.html?app" data-t="owner">Owner login</a>
+          <a class="btn btn-line go-app" href="index.html?app" data-t="emp">Employee login</a>
+        </div>
+        <p class="hint"><i aria-hidden="true"></i><span data-t="hint">Move across the grid, click to send a ripple, scroll to see it add up.</span></p>
+      </div>
+      <ol class="steps" id="steps">
+        <li><span class="num">1</span><h3 data-t="s1">Stock</h3><p data-t="s1p">Stock In and Out by lot, items held for customers, broken items written off. Type it or read it from a photo.</p></li>
+        <li><span class="num">2</span><h3 data-t="s2">Customers</h3><p data-t="s2p">Every enquiry saved with a follow-up date, and credit tracked until it is paid.</p></li>
+        <li><span class="num">3</span><h3 data-t="s3">Team</h3><p data-t="s3p">Attendance from inside the workplace, shifts, lunch breaks, tasks and payroll.</p></li>
+        <li><span class="num">4</span><h3 data-t="s4">Sales</h3><p data-t="s4p">Bills, a Tally bill read from a photo, and one report of the whole day.</p></li>
+      </ol>
+      <div class="rail" aria-hidden="true"><b id="rail"></b></div>
+    </div>
+  </section>
+
+  <!-- 2. a live demo shelf -->
+  <section class="block desk" id="desk">
+    <div class="wrap">
+      <div class="head">
+        <h2 data-t="deskH">Try the stock desk</h2>
+        <p data-t="deskP">A demo shelf, nothing is saved. Click a box to hold it for a customer, drag to turn the shelf.</p>
+      </div>
+      <div class="desk-grid">
+        <div class="shelf-box">
+          <span class="shelf-tag notr">Item 1042 · Lot A · Min alert 8</span>
+          <canvas id="shelf" aria-label="Demo shelf with boxes of stock"></canvas>
+        </div>
+        <div class="panel">
+          <div class="reads" aria-live="polite">
+            <div><small data-t="avail">Available</small><b id="rAvail">0</b></div>
+            <div class="hold"><small data-t="onhold">On hold</small><b id="rHold">0</b></div>
+            <div class="broken"><small data-t="broken">Broken</small><b id="rBroken">0</b></div>
+          </div>
+          <p class="alert" id="alert" aria-live="polite"></p>
+          <div class="acts">
+            <button class="btn btn-glaze" id="bIn" data-t="bIn">Receive 6 boxes</button>
+            <button class="btn btn-soft" id="bOut" data-t="bOut">Sell 3 boxes</button>
+            <button class="btn btn-soft" id="bBrk" data-t="bBrk">Mark 1 broken</button>
+          </div>
+          <div>
+            <p class="log-title" data-t="moves">Movements</p>
+            <ul class="log" id="log"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. the staff day -->
+  <section class="block staff" id="staff">
+    <div class="wrap">
+      <div class="head">
+        <h2 data-t="staffH">Your team's day, without the register</h2>
+        <p data-t="staffP">Attendance works only inside the workplace. Drag the pin out of the circle and back.</p>
+      </div>
+      <div class="staff-grid">
+        <div>
+          <div class="geo" id="geo">
+            <svg viewBox="0 0 600 400" aria-hidden="true" id="geoSvg">
+              <defs><pattern id="road" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#e2e8e3"/><path d="M0 40V0h40" fill="none" stroke="#d3dbd5" stroke-width="1"/></pattern></defs>
+              <rect width="600" height="400" fill="url(#road)"/>
+              <path d="M0 250 C 160 230, 300 300, 600 260" stroke="#f8faf7" stroke-width="26" fill="none"/>
+              <path d="M380 0 C 360 140, 420 260, 400 400" stroke="#f8faf7" stroke-width="20" fill="none"/>
+              <circle cx="260" cy="190" r="120" fill="rgba(15,61,46,.10)" stroke="#0F3D2E" stroke-width="2" stroke-dasharray="6 6" id="fence"/>
+              <rect x="226" y="160" width="68" height="56" rx="6" fill="#0F3D2E"/>
+              <path d="M222 164 l38 -26 l38 26z" fill="#C9A227"/>
+              <text x="260" y="236" text-anchor="middle" font-family="Hind" font-size="15" fill="#0F3D2E" data-t="shop">Workplace</text>
+              <g id="pin" transform="translate(470 120)">
+                <ellipse cx="0" cy="4" rx="12" ry="4" fill="rgba(0,0,0,.2)"/>
+                <path d="M0 0 C -16 -18, -16 -44, 0 -44 C 16 -44, 16 -18, 0 0z" fill="#B5452B"/>
+                <circle cx="0" cy="-30" r="7" fill="#EEF1EC"/>
+              </g>
+            </svg>
+            <div class="status"><p id="geoTxt"></p><button class="btn btn-glaze" id="bAtt" data-t="att">Attendance In</button></div>
+          </div>
+          <div class="emp-acts">
+            <button class="btn btn-brass" id="bLunch" disabled data-t="lunch">Lunch time</button>
+            <svg class="ring" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="22" stroke="#d3dbd5"/><circle id="ringArc" cx="27" cy="27" r="22" stroke="#C9A227" stroke-dasharray="138.2" stroke-dashoffset="138.2" transform="rotate(-90 27 27)" stroke-linecap="round"/></svg>
+            <span class="lunch-note" id="lunchNote" data-t="lunchNote">One hour, shown here in 60 seconds.</span>
+          </div>
+        </div>
+        <div class="phone" aria-live="polite">
+          <div class="phone-top"><span data-t="ownerPhone">Owner's phone</span><span id="clock"></span></div>
+          <div id="notes"><p class="empty" data-t="noNotes">Notifications for the owner appear here.</p></div>
+        </div>
+      </div>
+      <h3 class="day-title" data-t="dayH">A working day</h3>
+      <ol class="day" id="day">
+        <li><time>10:00</time><span data-t="d1">Attendance In. Late after 10:15.</span></li>
+        <li><time>11:30</time><span data-t="d2">Customer enquiry saved, follow-up set.</span></li>
+        <li><time>1:00</time><span data-t="d3">Lunch for one hour. The owner is told.</span></li>
+        <li><time>4:30</time><span data-t="d4">Bill read from a Tally photo.</span></li>
+        <li><time>8:00</time><span data-t="d5">Attendance Out and the day report.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 4. modules as a wall of cards -->
+  <section class="block" id="modules">
+    <div class="wrap">
+      <div class="head">
+        <h2 data-t="modH">Everything else your business runs on</h2>
+        <p data-t="modP">Tap a card to turn it over.</p>
+      </div>
+      <div class="wall" id="wall"></div>
+    </div>
+  </section>
+
+  <section class="block close">
+    <div class="wrap">
+      <h2 data-t="closeH">Run your business from here.</h2>
+      <p data-t="closeP">Owners sign in to manage everything. Employees join with the company code and see only their own work.</p>
+      <div class="hero-actions">
+        <a class="btn btn-brass go-app" href="index.html?app" data-t="owner">Owner login</a>
+        <a class="btn btn-line go-app" href="index.html?app" data-t="emp">Employee login</a>
+      </div>
+      <footer><span data-t="made">Made in Jalna, India.</span><span>Pro Inventory</span></footer>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ---------- words in three languages ---------- */
+const T = {
+  login: ["Log in", "लॉग इन", "लॉग इन"],
+  h1: ["Your whole business. One live screen.", "आपका पूरा बिज़नेस। एक लाइव स्क्रीन।", "तुमचा संपूर्ण व्यवसाय. एक थेट स्क्रीन."],
+  sub: ["Stock, billing, customers, staff attendance, payroll and marketing, in one app that owners and employees share. In English, हिंदी and मराठी.", "स्टॉक, बिलिंग, ग्राहक, स्टाफ़ की हाज़िरी, वेतन और मार्केटिंग, एक ही ऐप में जिसे मालिक और कर्मचारी साथ इस्तेमाल करते हैं। English, हिंदी और मराठी में।", "स्टॉक, बिलिंग, ग्राहक, कर्मचाऱ्यांची हजेरी, पगार आणि मार्केटिंग, एकाच ॲपमध्ये जे मालक आणि कर्मचारी एकत्र वापरतात. English, हिंदी आणि मराठीत."],
+  owner: ["Owner login", "मालिक लॉग इन", "मालक लॉग इन"],
+  emp: ["Employee login", "कर्मचारी लॉग इन", "कर्मचारी लॉग इन"],
+  hint: ["Move across the grid, click to send a ripple, scroll to see it add up.", "ग्रिड पर माउस घुमाएं, क्लिक करें, और स्क्रॉल करके देखें सब कैसे जुड़ता है।", "ग्रिडवर माउस फिरवा, क्लिक करा, आणि स्क्रोल करून सर्व कसे जुळते ते पाहा."],
+  s1: ["Stock", "स्टॉक", "स्टॉक"],
+  s1p: ["Stock In and Out by lot, items held for customers, broken items written off. Type it or read it from a photo.", "लॉट के हिसाब से स्टॉक इन और आउट, ग्राहक के लिए होल्ड, टूटा माल दर्ज। टाइप करें या फोटो से पढ़ें।", "लॉटनुसार स्टॉक इन आणि आउट, ग्राहकासाठी होल्ड, फुटलेला माल नोंद. टाइप करा किंवा फोटोतून वाचा."],
+  s2: ["Customers", "ग्राहक", "ग्राहक"],
+  s2p: ["Every enquiry saved with a follow-up date, and credit tracked until it is paid.", "हर पूछताछ फॉलो-अप की तारीख के साथ सेव, और उधार चुकने तक हिसाब।", "प्रत्येक चौकशी फॉलो-अपच्या तारखेसह सेव्ह, आणि उधारी फिटेपर्यंत हिशोब."],
+  s3: ["Team", "टीम", "टीम"],
+  s3p: ["Attendance from inside the workplace, shifts, lunch breaks, tasks and payroll.", "कार्यस्थल के अंदर से हाज़िरी, शिफ्ट, लंच, काम और वेतन।", "कामाच्या ठिकाणाहून हजेरी, शिफ्ट, जेवणाची सुट्टी, कामे आणि पगार."],
+  s4: ["Sales", "बिक्री", "विक्री"],
+  s4p: ["Bills, a Tally bill read from a photo, and one report of the whole day.", "बिल, फोटो से पढ़ा Tally बिल, और पूरे दिन की एक रिपोर्ट।", "बिले, फोटोतून वाचलेले Tally बिल, आणि संपूर्ण दिवसाचा एक अहवाल."],
+  deskH: ["Try the stock desk", "स्टॉक डेस्क आज़माएं", "स्टॉक डेस्क वापरून पाहा"],
+  deskP: ["A demo shelf, nothing is saved. Click a box to hold it for a customer, drag to turn the shelf.", "यह डेमो शेल्फ़ है, कुछ सेव नहीं होता। किसी बॉक्स पर क्लिक करके उसे ग्राहक के लिए होल्ड करें, खींचकर शेल्फ़ घुमाएं।", "हा डेमो शेल्फ आहे, काहीही सेव्ह होत नाही. बॉक्सवर क्लिक करून तो ग्राहकासाठी होल्ड करा, ओढून शेल्फ फिरवा."],
+  avail: ["Available", "उपलब्ध", "उपलब्ध"],
+  onhold: ["On hold", "होल्ड पर", "होल्डवर"],
+  broken: ["Broken", "टूटा", "फुटलेले"],
+  bIn: ["Receive 6 boxes", "6 बॉक्स आए", "6 बॉक्स आले"],
+  bOut: ["Sell 3 boxes", "3 बॉक्स बेचें", "3 बॉक्स विका"],
+  bBrk: ["Mark 1 broken", "1 टूटा दर्ज करें", "1 फुटलेला नोंदवा"],
+  moves: ["Movements", "हलचल", "हालचाली"],
+  low: ["Low stock: {n} boxes left. The alert is set at 8.", "कम स्टॉक: {n} बॉक्स बचे। अलर्ट 8 पर है।", "कमी स्टॉक: {n} बॉक्स उरले. सूचना 8 वर आहे."],
+  ok: ["Stock is fine: {n} boxes to sell.", "स्टॉक ठीक है: बेचने के लिए {n} बॉक्स।", "स्टॉक ठीक आहे: विकण्यासाठी {n} बॉक्स."],
+  none: ["No boxes to sell. Receive stock first.", "बेचने को बॉक्स नहीं। पहले माल मंगाएं।", "विकायला बॉक्स नाहीत. आधी माल मागवा."],
+  full: ["This demo shelf holds 24 boxes.", "यह डेमो शेल्फ़ 24 बॉक्स रखता है।", "हा डेमो शेल्फ 24 बॉक्स ठेवतो."],
+  lReceived: ["Received {n} boxes", "{n} बॉक्स आए", "{n} बॉक्स आले"],
+  lSold: ["Sold {n} boxes", "{n} बॉक्स बिके", "{n} बॉक्स विकले"],
+  lBroken: ["1 box marked broken", "1 बॉक्स टूटा दर्ज", "1 बॉक्स फुटलेला नोंदवला"],
+  lHeld: ["1 box held for a customer", "1 बॉक्स ग्राहक के लिए होल्ड", "1 बॉक्स ग्राहकासाठी होल्ड"],
+  lFree: ["Hold released on 1 box", "1 बॉक्स का होल्ड हटा", "1 बॉक्सचा होल्ड काढला"],
+  staffH: ["Your team's day, without the register", "आपकी टीम का दिन, रजिस्टर के बिना", "तुमच्या टीमचा दिवस, रजिस्टरशिवाय"],
+  staffP: ["Attendance works only inside the workplace. Drag the pin out of the circle and back.", "हाज़िरी सिर्फ़ कार्यस्थल के अंदर लगती है। पिन को घेरे से बाहर और वापस खींचकर देखें।", "हजेरी फक्त कामाच्या ठिकाणीच लागते. पिन वर्तुळाबाहेर आणि परत ओढून पाहा."],
+  shop: ["Workplace", "कार्यस्थल", "कामाचे ठिकाण"],
+  inside: ["{m} m from the workplace. Attendance In is allowed.", "कार्यस्थल से {m} मी. हाज़िरी इन लग सकती है।", "कामाच्या ठिकाणापासून {m} मी. हजेरी इन लावता येईल."],
+  outside: ["{m} m away. Come inside the workplace to mark attendance.", "{m} मी दूर। हाज़िरी के लिए कार्यस्थल के अंदर आएं।", "{m} मी दूर. हजेरीसाठी कामाच्या ठिकाणी या."],
+  att: ["Attendance In", "हाज़िरी इन", "हजेरी इन"],
+  attDone: ["Attendance In: {t}", "हाज़िरी इन: {t}", "हजेरी इन: {t}"],
+  lunch: ["Lunch time", "लंच टाइम", "जेवणाची वेळ"],
+  lunchOn: ["On lunch till {t}", "{t} तक लंच पर", "{t} पर्यंत जेवणासाठी"],
+  lunchOver: ["Lunch is over", "लंच खत्म", "जेवण संपले"],
+  lunchNote: ["One hour, shown here in 60 seconds.", "एक घंटा, यहाँ 60 सेकंड में दिखाया गया।", "एक तास, येथे 60 सेकंदांत दाखवला."],
+  ownerPhone: ["Owner's phone", "मालिक का फ़ोन", "मालकाचा फोन"],
+  noNotes: ["Notifications for the owner appear here.", "मालिक की सूचनाएं यहाँ दिखेंगी।", "मालकासाठीच्या सूचना येथे दिसतील."],
+  nAtt: ["Attendance In: Ravi", "हाज़िरी इन: रवि", "हजेरी इन: रवी"],
+  nAttS: ["{t} · inside the workplace", "{t} · कार्यस्थल के अंदर", "{t} · कामाच्या ठिकाणी"],
+  nLunch: ["Lunch break: Ravi", "लंच ब्रेक: रवि", "जेवणाची सुट्टी: रवी"],
+  nLunchS: ["Started {a} · back by {b}", "शुरू {a} · वापसी {b}", "सुरू {a} · परत {b}"],
+  nBack: ["Ravi's lunch hour is over", "रवि का लंच का समय खत्म", "रवीची जेवणाची वेळ संपली"],
+  nBackS: ["{t}", "{t}", "{t}"],
+  dayH: ["A working day", "काम का एक दिन", "कामाचा एक दिवस"],
+  d1: ["Attendance In. Late after 10:15.", "हाज़िरी इन। 10:15 के बाद देरी।", "हजेरी इन. 10:15 नंतर उशीर."],
+  d2: ["Customer enquiry saved, follow-up set.", "ग्राहक की पूछताछ सेव, फॉलो-अप तय।", "ग्राहकाची चौकशी सेव्ह, फॉलो-अप ठरला."],
+  d3: ["Lunch for one hour. The owner is told.", "एक घंटे का लंच। मालिक को सूचना।", "एक तासाचे जेवण. मालकाला सूचना."],
+  d4: ["Bill read from a Tally photo.", "Tally फोटो से बिल पढ़ा गया।", "Tally फोटोतून बिल वाचले."],
+  d5: ["Attendance Out and the day report.", "हाज़िरी आउट और दिन की रिपोर्ट।", "हजेरी आउट आणि दिवसाचा अहवाल."],
+  modH: ["Everything else your business runs on", "आपके बिज़नेस की बाकी सारी चीज़ें", "तुमच्या व्यवसायाच्या बाकी सर्व गोष्टी"],
+  modP: ["Tap a card to turn it over.", "कार्ड पर टैप करके उसे पलटें।", "कार्डवर टॅप करून ते उलटा."],
+  closeH: ["Run your business from here.", "अपना बिज़नेस यहीं से चलाएं।", "तुमचा व्यवसाय इथूनच चालवा."],
+  closeP: ["Owners sign in to manage everything. Employees join with the company code and see only their own work.", "मालिक लॉग इन करके सब संभालते हैं। कर्मचारी कंपनी कोड से जुड़ते हैं और सिर्फ़ अपना काम देखते हैं।", "मालक लॉग इन करून सर्व सांभाळतात. कर्मचारी कंपनी कोडने जोडले जातात आणि फक्त स्वतःचे काम पाहतात."],
+  made: ["Made in Jalna, India.", "जालना, भारत में बना।", "जालना, भारतात बनवले."]
+};
+/* the module wall: [icon path, colour, name, what it does] in three languages */
+const MODS = [
+  ["M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8 M12 17.5v-11", "#EEF1EC",
+    ["Billing", "बिलिंग", "बिलिंग"], ["Quick bills, or a Tally bill read straight from a photo.", "तुरंत बिल, या Tally बिल सीधे फोटो से।", "झटपट बिल, किंवा Tally बिल थेट फोटोतून."]],
+  ["M3 7V5a2 2 0 0 1 2-2h2 M17 3h2a2 2 0 0 1 2 2v2 M21 17v2a2 2 0 0 1-2 2h-2 M7 21H5a2 2 0 0 1-2-2v-2 M8 12h8 M12 8v8", "#d8ddd4",
+    ["Stock from a photo", "फोटो से स्टॉक", "फोटोतून स्टॉक"], ["Photograph a list or a bill. The items fill in for you to check.", "सूची या बिल की फोटो लें। आइटम अपने आप भर जाते हैं, आप जाँच लें।", "यादी किंवा बिलाचा फोटो काढा. वस्तू आपोआप भरल्या जातात, तुम्ही तपासा."]],
+  ["M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z M12 7v6 M9 10h6", "#C9A227",
+    ["Enquiries", "पूछताछ", "चौकशी"], ["Every customer enquiry saved with what they wanted, and a reminder to follow up.", "हर ग्राहक की पूछताछ उसकी ज़रूरत के साथ सेव, और फॉलो-अप की याद।", "प्रत्येक ग्राहकाची चौकशी त्याच्या गरजेसह सेव्ह, आणि फॉलो-अपची आठवण."]],
+  ["M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1 M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4", "#b9c4bd",
+    ["Credit book", "उधार खाता", "उधारी खाते"], ["Who owes what and since when. Send the balance on WhatsApp.", "किसका कितना बाकी और कब से। बाकी रकम WhatsApp पर भेजें।", "कोणाचे किती बाकी आणि केव्हापासून. बाकी रक्कम WhatsApp वर पाठवा."]],
+  ["M6 3h12 M6 8h12 m-12 5 8.5 8 M6 13h3 M9 13c6.667 0 6.667-10 0-10", "#EEF1EC",
+    ["Payroll", "वेतन", "पगार"], ["Salary from attendance, overtime and late fines. Advance salary only the owner sees.", "हाज़िरी, ओवरटाइम और देरी से वेतन। एडवांस सिर्फ़ मालिक देखता है।", "हजेरी, ओव्हरटाइम आणि उशिरानुसार पगार. उचल फक्त मालकाला दिसते."]],
+  ["M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z M12 6v6l4 2", "#d8ddd4",
+    ["Shifts and lunch", "शिफ्ट और लंच", "शिफ्ट आणि जेवण"], ["A different shift and lunch time for each employee.", "हर कर्मचारी की अलग शिफ्ट और लंच का समय।", "प्रत्येक कर्मचाऱ्याची वेगळी शिफ्ट आणि जेवणाची वेळ."]],
+  ["M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z M14 2v4a2 2 0 0 0 2 2h4 M16 13H8 M16 17H8", "#b9c4bd",
+    ["Day report", "दिन की रिपोर्ट", "दिवसाचा अहवाल"], ["Sales, stock moves, attendance and enquiries of the day on one page.", "दिन की बिक्री, स्टॉक, हाज़िरी और पूछताछ एक पेज पर।", "दिवसाची विक्री, स्टॉक, हजेरी आणि चौकशी एका पानावर."]],
+  ["M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14 M17 13l5 5m-5 0 5-5", "#C9A227",
+    ["Slow stock and reorder", "धीमा माल और रीऑर्डर", "हळू माल आणि पुन्हा ऑर्डर"], ["See what has not moved for months, and what to reorder from each supplier.", "महीनों से न बिका माल देखें, और हर सप्लायर से क्या मंगाना है।", "महिनोंमहिने न हललेला माल पाहा, आणि प्रत्येक पुरवठादाराकडून काय मागवायचे."]],
+  ["m3 11 18-5v12L3 14v-3z M11.6 16.8a3 3 0 1 1-5.8-1.6", "#EEF1EC",
+    ["Marketing studio", "मार्केटिंग स्टूडियो", "मार्केटिंग स्टुडिओ"], ["Posters for Instagram and WhatsApp, made from your own products.", "अपने ही प्रोडक्ट से Instagram और WhatsApp के पोस्टर।", "स्वतःच्या उत्पादनांपासून Instagram आणि WhatsApp पोस्टर."]],
+  ["M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0 M12 7a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "#d8ddd4",
+    ["Customer links", "ग्राहक लिंक", "ग्राहक लिंक"], ["Instagram, Facebook, map and visiting card in one message.", "Instagram, Facebook, मैप और विज़िटिंग कार्ड एक ही संदेश में।", "Instagram, Facebook, नकाशा आणि व्हिजिटिंग कार्ड एकाच संदेशात."]],
+  ["m5 8 6 6 m-7 0 6-6 2-3 M2 5h12 M7 2h1 m15 20-5-10-5 10 M14 18h6", "#b9c4bd",
+    ["Three languages", "तीन भाषाएं", "तीन भाषा"], ["English, हिंदी and मराठी. Switch any time.", "English, हिंदी और मराठी। कभी भी बदलें।", "English, हिंदी आणि मराठी. केव्हाही बदला."]],
+  ["M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z m-11-1 2 2 4-4", "#EEF1EC",
+    ["Owner and staff", "मालिक और स्टाफ़", "मालक आणि कर्मचारी"], ["Owners see everything. Employees see only their own work, never salaries.", "मालिक सब देखता है। कर्मचारी सिर्फ़ अपना काम, वेतन कभी नहीं।", "मालक सर्व पाहतो. कर्मचारी फक्त स्वतःचे काम, पगार कधीच नाही."]]
+];
+let LANG = 0;
+try { LANG = Math.max(0, ["en", "hi", "mr"].indexOf(localStorage.getItem("pi_lang") || "en")); } catch (e) {}
+const t = (k, v) => { const row = T[k] || [k]; let s = row[LANG] || row[0]; for (const x in v || {}) s = s.replace("{" + x + "}", v[x]); return s; };
+window.t = t;
+function setLang(i) {
+  LANG = i;
+  document.documentElement.lang = ["en", "hi", "mr"][i];
+  document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
+  document.querySelectorAll(".langs button").forEach((b, j) => b.setAttribute("aria-pressed", String(j === i)));
+  buildWall(); window.dispatchEvent(new Event("pi-lang"));
+  try { localStorage.setItem("pi_lang", ["en", "hi", "mr"][i]); } catch (e) {}
+}
+document.querySelectorAll(".langs button").forEach((b, i) => b.addEventListener("click", () => setLang(i)));
+
+/* the module wall */
+function buildWall() {
+  const wall = document.getElementById("wall"), open = [...wall.querySelectorAll(".tile.flip")].map((x) => x.dataset.i);
+  wall.innerHTML = MODS.map((m, i) => `<button class="tile${open.includes(String(i)) ? " flip" : ""}" data-i="${i}" style="--c:${m[1]}" aria-pressed="${open.includes(String(i))}">
+    <span class="in"><span class="face front"><svg viewBox="0 0 24 24" fill="none" stroke="#0F3D2E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${m[0]}"/></svg><h3>${m[2][LANG]}</h3></span>
+    <span class="face back"><h3>${m[2][LANG]}</h3><span>${m[3][LANG]}</span></span></span></button>`).join("");
+}
+document.getElementById("wall").addEventListener("click", (e) => {
+  const tl = e.target.closest(".tile"); if (!tl) return;
+  tl.classList.toggle("flip"); tl.setAttribute("aria-pressed", tl.classList.contains("flip"));
+});
+
+/* entering the app: remember it, so next time the app opens straight away */
+document.querySelectorAll(".go-app").forEach((a) => a.addEventListener("click", () => { try { localStorage.setItem("pi_skip_landing", "1"); } catch (e) {} }));
+
+/* nav background after the hero, pointer glow */
+const nav = document.getElementById("nav"), glow = document.getElementById("glow");
+addEventListener("scroll", () => nav.classList.toggle("solid", scrollY > innerHeight * 3.2), { passive: true });
+addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; glow.style.opacity = 1; glow.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; }, { passive: true });
+setLang(LANG);
+</script>
+
+<script type="module">
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const ease = (x) => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const lerp = (a, b, k) => a + (b - a) * k;
+const tm = (d) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: true });
+const tt = (k, v) => window.t ? window.t(k, v) : k;
+
+function makeRenderer(canvas, alpha) {
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha });
+  r.setPixelRatio(Math.min(devicePixelRatio, 2));
+  r.outputColorSpace = THREE.SRGBColorSpace;
+  r.toneMapping = THREE.ACESFilmicToneMapping;
+  r.toneMappingExposure = 1.05;
+  r.shadowMap.enabled = true;
+  r.shadowMap.type = THREE.PCFSoftShadowMap;
+  return r;
+}
+// draw only while the canvas is on screen
+function whenVisible(el, cb) { new IntersectionObserver((es) => es.forEach((e) => cb(e.isIntersecting)), { rootMargin: "100px" }).observe(el); }
+
+/* ================= HERO: the business grid ================= */
+(function hero() {
+  const canvas = document.getElementById("floor"), heroEl = document.getElementById("hero");
+  let renderer;
+  try { renderer = makeRenderer(canvas, false); } catch (e) { canvas.insertAdjacentHTML("afterend", '<p class="fallback">3D is not available on this device.</p>'); return; }
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#0F3D2E");
+  scene.fog = new THREE.Fog("#0F3D2E", 16, 34);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+
+  const sun = new THREE.DirectionalLight("#fff6e0", 2.2);
+  sun.position.set(6, 12, 6); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12 }); sun.shadow.camera.updateProjectionMatrix();
+  scene.add(sun, new THREE.HemisphereLight("#dfeee6", "#0b2a20", 0.6));
+
+  // the base under the blocks
+  const bed = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: "#0b3125", roughness: 1 }));
+  bed.rotation.x = -Math.PI / 2; bed.position.y = -0.04; bed.receiveShadow = true; scene.add(bed);
+
+  // 16 x 10 blocks; the four colour bands become the four bars of a chart: stock, customers, team, sales
+  const COLS = 16, ROWS = 10, N = COLS * ROWS, GAP = 1.06, TH = 0.1;
+  const geo = new THREE.BoxGeometry(1, TH, 1, 1, 1, 1);
+  const mat = new THREE.MeshPhysicalMaterial({ roughness: 0.22, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 });
+  const tiles = new THREE.InstancedMesh(geo, mat, N);
+  tiles.castShadow = true; tiles.receiveShadow = true;
+  scene.add(tiles);
+  const LOT_COLORS = ["#EEF1EC", "#b9c7d3", "#9aa7a1", "#5aa385"];
+  const BAND = [3, 7, 12, 16]; // bands of 3, 4, 5 and 4 columns -> bars of 30, 40, 50 and 40 blocks
+  const BRASS = new THREE.Color("#C9A227");
+  const T = [];
+  for (let i = 0; i < N; i++) {
+    const c = i % COLS, r = Math.floor(i / COLS);
+    // each band is one part of the business, with a little colour variation
+    const lot = BAND.findIndex((e) => c < e);
+    const base = new THREE.Color(LOT_COLORS[lot]).offsetHSL(0, 0, (Math.random() - .5) * .05);
+    T.push({ fx: (c - (COLS - 1) / 2) * GAP, fz: (r - (ROWS - 1) / 2) * GAP, lot, base, color: base.clone(), delay: Math.random(), spin: (Math.random() - .5) * 0.5 });
+  }
+  // each lot becomes one stack
+  const stackCount = [0, 0, 0, 0];
+  T.forEach((d) => { d.level = stackCount[d.lot]++; });
+  const STACK_X = [-6.6, -3.6, -0.6, 2.4];
+
+  const dummy = new THREE.Object3D(), ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const mouse = new THREE.Vector2(9, 9), hit = new THREE.Vector3(99, 0, 99), smoothHit = new THREE.Vector3(99, 0, 99);
+  const ripples = [], glowBar = [0, 0, 0, 0];
+  let pointerX = 0, pointerY = 0, progress = 0, visible = true, last = performance.now(), time = 0;
+
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = camera.aspect < 1.1 ? 62 : 40; camera.updateProjectionMatrix();
+  }
+  addEventListener("resize", resize); resize();
+  addEventListener("pointermove", (e) => {
+    const r = canvas.getBoundingClientRect();
+    if (e.clientY > r.bottom || e.clientY < r.top) return;
+    mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    pointerX = mouse.x; pointerY = mouse.y;
+  }, { passive: true });
+  canvas.parentElement.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("a,button")) return;
+    ray.setFromCamera(mouse, camera); const p = new THREE.Vector3();
+    if (ray.ray.intersectPlane(plane, p)) ripples.push({ x: p.x, z: p.z, t0: time });
+    if (ripples.length > 5) ripples.shift();
+  });
+  // the hero scroll drives the floor -> stacks story
+  const stepsBox = document.getElementById("steps"), scrim = document.getElementById("scrim");
+  const stepsEl = [...document.querySelectorAll("#steps li")], rail = document.getElementById("rail"), copy = document.getElementById("heroCopy");
+  function onScroll() {
+    const r = heroEl.getBoundingClientRect(), total = heroEl.offsetHeight - innerHeight;
+    progress = REDUCED ? 0 : clamp(-r.top / total);
+    rail.style.width = progress * 100 + "%";
+    const step = progress < .12 ? -1 : progress < .42 ? 0 : progress < .6 ? 1 : progress < .78 ? 2 : 3;
+    stepsEl.forEach((li, i) => { li.classList.toggle("on", i === step); li.classList.toggle("done", i < step); });
+    copy.style.opacity = String(1 - clamp((progress - .04) / .1));
+    copy.style.transform = `translateY(${-clamp((progress - .04) / .1) * 30}px)`;
+    copy.style.pointerEvents = progress > .1 ? "none" : "";
+    scrim.style.opacity = String(1 - clamp((progress - .04) / .1) * .85);
+    stepsBox.classList.toggle("show", progress > .1 || REDUCED);
+  }
+  addEventListener("scroll", onScroll, { passive: true }); onScroll();
+  whenVisible(canvas, (v) => { visible = v; });
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!visible) return;
+    time += REDUCED ? 0 : dt;
+    // where the pointer touches the floor
+    ray.setFromCamera(mouse, camera);
+    if (ray.ray.intersectPlane(plane, hit)) smoothHit.lerp(hit, 0.12);
+    const p = progress;
+    const fly = clamp((p - .12) / .32);   // grid -> four bars
+    // the bar of the step being read glows brass
+    const step = p < .12 ? -1 : p < .42 ? 0 : p < .6 ? 1 : p < .78 ? 2 : 3;
+    for (let j = 0; j < 4; j++) glowBar[j] = lerp(glowBar[j], j === step && fly > .9 ? 1 : 0, .08);
+    for (let i = 0; i < N; i++) {
+      const d = T[i];
+      // floor: a wave that follows the pointer + click ripples + a slow breath
+      const dx = d.fx - smoothHit.x, dz = d.fz - smoothHit.z, dist = Math.hypot(dx, dz);
+      let lift = Math.exp(-dist * dist / 3.2) * 0.75;
+      for (const rp of ripples) {
+        const age = time - rp.t0, rd = Math.hypot(d.fx - rp.x, d.fz - rp.z), front = age * 7;
+        lift += Math.exp(-Math.pow(rd - front, 2) * 1.2) * Math.exp(-age * 1.1) * 0.9;
+      }
+      lift += Math.sin(time * 1.2 + d.fx * .5 + d.fz * .4) * 0.03;
+      const tiltX = Math.exp(-dist * dist / 3.2) * (dz / (dist + .001)) * 0.35, tiltZ = -Math.exp(-dist * dist / 3.2) * (dx / (dist + .001)) * 0.35;
+      // stacks
+      const k = ease(clamp((fly - d.delay * .45) / .55));
+      const sx = STACK_X[d.lot], sy = 0.06 + d.level * (TH + 0.012), sz = 0;
+      let x = lerp(d.fx, sx, k), y = lerp(lift, sy, k) + Math.sin(Math.PI * k) * 2.6, z = lerp(d.fz, sz, k);
+      let rx = lerp(tiltX, 0, k) + Math.sin(Math.PI * k) * d.spin * 2, ry = lerp(0, d.spin * .15, k), rz = lerp(tiltZ, 0, k);
+      const s = 1;
+      dummy.position.set(x, y, z); dummy.rotation.set(rx, ry, rz); dummy.scale.set(s, 1, s); dummy.updateMatrix();
+      tiles.setMatrixAt(i, dummy.matrix);
+      d.color.copy(d.base); if (glowBar[d.lot] > .01) d.color.lerp(BRASS, glowBar[d.lot] * .85);
+      tiles.setColorAt(i, d.color);
+    }
+    tiles.instanceMatrix.needsUpdate = true; tiles.instanceColor.needsUpdate = true;
+    // camera: high over the floor, then down to the stacks, with a little pointer parallax
+    const c = ease(fly);
+    const wide = camera.aspect > 1.1; // on a phone keep everything in the middle
+    camera.position.set(lerp(wide ? -3 : 0, wide ? -2.8 : -2.1, c) + pointerX * .8, lerp(wide ? 13 : 15, wide ? 6.5 : 7.5, c) + pointerY * .5, lerp(9.5, wide ? 15.5 : 19, c));
+    camera.lookAt(lerp(wide ? -4.2 : 0, wide ? 0.4 : -2.1, c), lerp(-1.2, 1.4, c), lerp(1.2, 0, c));
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(frame);
+})();
+
+/* ================= STOCK DESK: a shelf of boxes ================= */
+(function desk() {
+  const canvas = document.getElementById("shelf");
+  let renderer;
+  try { renderer = makeRenderer(canvas, true); } catch (e) { return; }
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+  camera.position.set(0, 3.4, 12.5); camera.lookAt(0, 2.45, 0);
+  const key = new THREE.DirectionalLight("#fff8ea", 2.4); key.position.set(4, 9, 7); key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -7, right: 7, top: 7, bottom: -3 }); key.shadow.camera.updateProjectionMatrix();
+  scene.add(key, new THREE.HemisphereLight("#ffffff", "#9aa7a1", 0.7));
+
+  const rig = new THREE.Group(); scene.add(rig);
+  // the rack: 3 shelves of 8 boxes
+  const steel = new THREE.MeshStandardMaterial({ color: "#2b4c3f", roughness: .5, metalness: .6 });
+  const plank = new THREE.MeshStandardMaterial({ color: "#c8b48a", roughness: .8 });
+  const LEVEL_Y = [0.12, 1.86, 3.6], W = 9.4;
+  LEVEL_Y.forEach((y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(W, 0.12, 2.2), plank); m.position.set(0, y - .06, 0); m.castShadow = m.receiveShadow = true; rig.add(m); });
+  [-W / 2, W / 2].forEach((x) => [-1, 1].forEach((z) => { const p = new THREE.Mesh(new THREE.BoxGeometry(.12, 5.3, .12), steel); p.position.set(x, 2.6, z); p.castShadow = true; rig.add(p); }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: .18 }));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; rig.add(floor);
+
+  // a carton with a printed label (drawn once)
+  function labelTex() {
+    const c = document.createElement("canvas"); c.width = 512; c.height = 256; const g = c.getContext("2d");
+    g.fillStyle = "#c9a878"; g.fillRect(0, 0, 512, 256);
+    g.fillStyle = "rgba(0,0,0,.06)"; for (let i = 0; i < 40; i++) g.fillRect(0, i * 7, 512, 2);
+    g.fillStyle = "#EEF1EC"; g.fillRect(40, 60, 432, 136);
+    g.fillStyle = "#0F3D2E"; g.font = "800 46px Bricolage Grotesque, sans-serif"; g.fillText("ITEM 1042", 60, 120);
+    g.font = "500 32px Hind, sans-serif"; g.fillText("Lot A  ·  10 pcs", 60, 170);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  }
+  const BW = 1.08, BH = 1.3, BD = 1.7;
+  const boxGeo = new THREE.BoxGeometry(BW, BH, BD);
+  const sideMat = new THREE.MeshStandardMaterial({ color: "#c9a878", roughness: .9 });
+  const frontTex = labelTex();
+  const mkMats = () => { const s = sideMat.clone(), f = new THREE.MeshStandardMaterial({ map: frontTex, roughness: .85 }); return [s, s, s, s, f, s]; };
+  const tapeGeo = new THREE.BoxGeometry(BW * 1.01, BH * 1.01, 0.18);
+  const tapeMat = new THREE.MeshStandardMaterial({ color: "#C9A227", roughness: .35, metalness: .3 });
+
+  const SLOTS = []; LEVEL_Y.forEach((y) => { for (let i = 0; i < 8; i++) SLOTS.push(new THREE.Vector3(-W / 2 + .66 + i * 1.155, y + BH / 2, 0)); });
+  const boxes = []; // { mesh, slot, hold, anim }
+  const st = { broken: 0 };
+  const anims = [];
+  const animate = (dur, fn, done) => anims.push({ t: 0, dur, fn, done });
+
+  function addBox() {
+    const used = new Set(boxes.map((b) => b.slot)), slot = SLOTS.findIndex((_, i) => !used.has(i));
+    if (slot < 0) return false;
+    const mesh = new THREE.Mesh(boxGeo, mkMats()); mesh.castShadow = mesh.receiveShadow = true;
+    const tape = new THREE.Mesh(tapeGeo, tapeMat); tape.visible = false; mesh.add(tape);
+    const to = SLOTS[slot].clone(), from = to.clone().add(new THREE.Vector3(0, 6 + Math.random() * 2, 0));
+    mesh.position.copy(from); rig.add(mesh);
+    const b = { mesh, tape, slot, hold: false }; boxes.push(b);
+    animate(.7 + Math.random() * .25, (k) => { // drop with a small bounce
+      const e = k < .8 ? Math.pow(k / .8, 2) : 1 - Math.sin((k - .8) / .2 * Math.PI) * .06;
+      mesh.position.y = lerp(from.y, to.y, e); mesh.rotation.z = (1 - k) * .3;
+    });
+    return true;
+  }
+  function removeBox(b, how) {
+    boxes.splice(boxes.indexOf(b), 1);
+    const p0 = b.mesh.position.clone();
+    if (how === "sell") animate(.8, (k) => { const e = ease(k); b.mesh.position.set(p0.x + e * 3, p0.y + Math.sin(Math.PI * k) * 1.4, p0.z + e * 7); b.mesh.rotation.y = e * 1.6; b.mesh.scale.setScalar(1 - e * .7); }, () => rig.remove(b.mesh));
+    else { // broken: shake, turn rust, tip over and fall
+      b.mesh.material.forEach((m) => m.color && m.color.set("#B5452B"));
+      animate(1.1, (k) => { if (k < .35) b.mesh.position.x = p0.x + Math.sin(k * 90) * .06; else { const e = (k - .35) / .65; b.mesh.rotation.x = e * 1.6; b.mesh.position.set(p0.x, p0.y - e * e * (p0.y + 1), p0.z + e * 1.6); b.mesh.scale.setScalar(1 - e * .5); } }, () => rig.remove(b.mesh));
+    }
+  }
+  function setHold(b, on) {
+    b.hold = on; b.tape.visible = on;
+    const y0 = b.mesh.position.y;
+    animate(.35, (k) => { b.mesh.position.y = y0 + Math.sin(Math.PI * k) * .35; });
+  }
+
+  // panel
+  const $ = (id) => document.getElementById(id);
+  const logEl = $("log");
+  function log(key, n) {
+    const li = document.createElement("li"); li.dataset.k = key; li.dataset.n = n;
+    li.innerHTML = `<span>${tt(key, { n })}</span><time>${tm(new Date())}</time>`;
+    logEl.prepend(li); while (logEl.children.length > 5) logEl.lastChild.remove();
+  }
+  function read(msg) {
+    const avail = boxes.filter((b) => !b.hold).length, hold = boxes.length - avail;
+    $("rAvail").textContent = avail; $("rHold").textContent = hold; $("rBroken").textContent = st.broken;
+    const a = $("alert");
+    a.textContent = msg || (avail <= 8 ? tt("low", { n: avail }) : tt("ok", { n: avail }));
+    a.classList.toggle("low", !msg && avail <= 8);
+    $("bIn").disabled = boxes.length >= 24; $("bOut").disabled = !avail; $("bBrk").disabled = !avail;
+  }
+  addEventListener("pi-lang", () => { [...logEl.children].forEach((li) => (li.firstChild.textContent = tt(li.dataset.k, { n: li.dataset.n }))); read(); });
+  $("bIn").onclick = () => { let n = 0; for (let i = 0; i < 6; i++) if (addBox()) n++; if (n) log("lReceived", n); read(n ? "" : tt("full")); };
+  $("bOut").onclick = () => { const av = boxes.filter((b) => !b.hold).sort((a, b) => b.slot - a.slot).slice(0, 3); if (!av.length) return read(tt("none")); av.forEach((b, i) => setTimeout(() => removeBox(b, "sell"), i * 120)); log("lSold", av.length); read(); };
+  $("bBrk").onclick = () => { const b = boxes.filter((x) => !x.hold).sort((a, b) => b.slot - a.slot)[0]; if (!b) return; removeBox(b, "broken"); st.broken++; log("lBroken", 1); read(); };
+
+  // pointer: click a box to hold it, drag to turn the rack
+  const ray = new THREE.Raycaster(), m = new THREE.Vector2();
+  let drag = null, turn = -.18, turnTo = -.18;
+  const pick = (e) => { const r = canvas.getBoundingClientRect(); m.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(m, camera); const h = ray.intersectObjects(boxes.map((b) => b.mesh), false)[0]; return h && boxes.find((b) => b.mesh === h.object); };
+  canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, t: turnTo, moved: false }; });
+  canvas.addEventListener("pointermove", (e) => {
+    if (drag) { const dx = e.clientX - drag.x; if (Math.abs(dx) > 4) drag.moved = true; turnTo = clamp(drag.t + dx * .004, -.7, .7); }
+    else canvas.classList.toggle("pointing", !!pick(e));
+  });
+  addEventListener("pointerup", (e) => {
+    if (drag && !drag.moved && e.target === canvas) { const b = pick(e); if (b) { setHold(b, !b.hold); log(b.hold ? "lHeld" : "lFree", 1); read(); } }
+    drag = null;
+  });
+
+  function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.position.z = w / h < 1.2 ? 17 : 12.5; camera.lookAt(0, 2.45, 0); camera.updateProjectionMatrix(); }
+  addEventListener("resize", resize); resize();
+  // start with a part-filled shelf
+  for (let i = 0; i < 14; i++) addBox();
+  read();
+  let visible = false, last = performance.now();
+  whenVisible(canvas, (v) => { visible = v; });
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (!visible) return;
+    for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; a.t += REDUCED ? a.dur : dt; const k = clamp(a.t / a.dur); a.fn(k); if (k >= 1) { anims.splice(i, 1); a.done && a.done(); } }
+    turn = lerp(turn, turnTo, .1); rig.rotation.y = turn;
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(frame);
+})();
+
+/* ================= STAFF DAY: geo-fence, lunch, the owner's phone ================= */
+(function staff() {
+  const svg = document.getElementById("geoSvg"), pin = document.getElementById("pin"), txt = document.getElementById("geoTxt"), bAtt = document.getElementById("bAtt"), bLunch = document.getElementById("bLunch");
+  const C = { x: 260, y: 190 }, R = 120, M_PER_UNIT = 50 / R; // the circle is 50 m
+  let pos = { x: 470, y: 120 }, dragging = false, attAt = null, lunchAt = null, lunchTimer = null;
+  const notes = document.getElementById("notes");
+  function note(ico, k1, k2, v) {
+    if (notes.querySelector(".empty")) notes.innerHTML = "";
+    const d = document.createElement("div"); d.className = "note"; d.dataset.k1 = k1; d.dataset.k2 = k2; d.dataset.v = JSON.stringify(v);
+    d.innerHTML = `<span class="ico">${ico}</span><b>${tt(k1)}</b><small>${tt(k2, v)}</small>`;
+    notes.prepend(d);
+  }
+  function inside() { return Math.hypot(pos.x - C.x, pos.y - C.y) <= R; }
+  function update() {
+    pin.setAttribute("transform", `translate(${pos.x} ${pos.y})`);
+    const m = Math.round(Math.hypot(pos.x - C.x, pos.y - C.y) * M_PER_UNIT), ok = m <= 50;
+    txt.textContent = tt(ok ? "inside" : "outside", { m });
+    txt.classList.toggle("out", !ok);
+    if (attAt) { bAtt.textContent = tt("attDone", { t: tm(attAt) }); bAtt.disabled = true; }
+    else { bAtt.textContent = tt("att"); bAtt.disabled = !ok; }
+    if (!lunchAt) { bLunch.textContent = tt("lunch"); bLunch.disabled = !attAt; }
+  }
+  const toSvg = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+  pin.addEventListener("pointerdown", (e) => { dragging = true; e.preventDefault(); });
+  addEventListener("pointermove", (e) => { if (!dragging) return; const p = toSvg(e); pos = { x: clamp(p.x, 20, 580), y: clamp(p.y, 50, 390) }; update(); });
+  addEventListener("pointerup", () => { dragging = false; });
+  addEventListener("pointercancel", () => { dragging = false; });
+  // keyboard: the shop circle can be reached with the arrow keys too
+  pin.setAttribute("tabindex", "0"); pin.setAttribute("role", "slider"); pin.setAttribute("aria-label", "Employee position");
+  pin.addEventListener("keydown", (e) => { const s = 20, k = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key]; if (!k) return; e.preventDefault(); pos = { x: clamp(pos.x + k[0], 20, 580), y: clamp(pos.y + k[1], 50, 390) }; update(); });
+  bAtt.onclick = () => { if (!inside()) return; attAt = new Date(); note("✅", "nAtt", "nAttS", { t: tm(attAt) }); update(); };
+  const arc = document.getElementById("ringArc"), FULL = 138.2;
+  bLunch.onclick = () => {
+    if (!attAt || lunchAt) return;
+    lunchAt = new Date(); const back = new Date(lunchAt.getTime() + 3600000);
+    note("🍱", "nLunch", "nLunchS", { a: tm(lunchAt), b: tm(back) });
+    bLunch.disabled = true; bLunch.textContent = tt("lunchOn", { t: tm(back) });
+    const start = performance.now(), DUR = REDUCED ? 1 : 60000;
+    (function tick() {
+      const k = clamp((performance.now() - start) / DUR);
+      arc.setAttribute("stroke-dashoffset", String(FULL * (1 - k)));
+      if (k < 1) lunchTimer = requestAnimationFrame(tick);
+      else { bLunch.textContent = tt("lunchOver"); note("⏰", "nBack", "nBackS", { t: tm(back) }); }
+    })();
+  };
+  addEventListener("pi-lang", () => {
+    update();
+    notes.querySelectorAll(".note").forEach((d) => { d.querySelector("b").textContent = tt(d.dataset.k1); d.querySelector("small").textContent = tt(d.dataset.k2, JSON.parse(d.dataset.v)); });
+    if (lunchAt) bLunch.textContent = arc.getAttribute("stroke-dashoffset") === "0" ? tt("lunchOver") : tt("lunchOn", { t: tm(new Date(lunchAt.getTime() + 3600000)) });
+  });
+  const clock = document.getElementById("clock"); const tickClock = () => (clock.textContent = tm(new Date())); tickClock(); setInterval(tickClock, 15000);
+  update();
+
+  // the day line fills as you scroll past it
+  const day = document.getElementById("day"), items = [...day.children];
+  function dayFill() {
+    const r = day.getBoundingClientRect(), k = clamp((innerHeight * .8 - r.top) / (r.height + innerHeight * .4));
+    day.style.setProperty("--fill", (REDUCED ? 100 : k * 100) + "%");
+    items.forEach((li, i) => li.classList.toggle("lit", REDUCED || k >= i / (items.length - 1) - .02));
+  }
+  addEventListener("scroll", dayFill, { passive: true }); dayFill();
+})();
+
+/* magnetic buttons (mouse only) */
+document.querySelectorAll(".btn").forEach((b) => {
+  b.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse" || REDUCED) return; const r = b.getBoundingClientRect(); b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * .18}px, ${(e.clientY - r.top - r.height / 2) * .25}px)`; });
+  b.addEventListener("pointerleave", () => (b.style.transform = ""));
+});
+</script>
+</body>
+</html>
