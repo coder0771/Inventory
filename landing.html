@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pro Inventory - run your whole business from one screen</title>
-<meta name="description" content="Stock, billing, customers, staff attendance, payroll and marketing in one app that owners and employees share. In English, Hindi and Marathi.">
-<meta name="theme-color" content="#0F3D2E">
+<meta name="description" content="Stock, billing, customers, staff attendance, payroll and marketing in one app that owners and employees share. Upload stock from Excel, a photo or a PDF. In English, Hindi and Marathi.">
+<meta name="theme-color" content="#140D2E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Hind:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Hind:wght@400;500;600&display=swap">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -16,241 +16,477 @@
 } }
 </script>
 <style>
-/* deep green, porcelain, slate and brass */
+/* indigo night, saffron, teal and rose */
 :root {
-  --glaze: #0F3D2E;      /* deep bottle-green glaze */
-  --glaze-2: #155240;
-  --porcelain: #EEF1EC;  /* cool porcelain white */
-  --grout: #8A9490;
-  --brass: #C9A227;      /* tap and fitting brass */
-  --ink: #102019;
-  --rust: #B5452B;       /* broken item */
-  --line: rgba(238, 241, 236, .14);
-  --display: "Bricolage Grotesque", "Hind", system-ui, sans-serif;
+  --night: #140D2E;
+  --plum: #23184F;
+  --plum-2: #2F2266;
+  --saffron: #FF9F1C;
+  --teal: #22C3A6;
+  --rose: #FF5D73;
+  --lilac: #B8A9FF;
+  --paper: #F6F4FF;
+  --ink: #150F2E;
+  --muted: #A99FD6;
+  --line: rgba(184, 169, 255, .18);
+  --display: "Syne", "Hind", system-ui, sans-serif;
   --body: "Hind", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { margin: 0; background: var(--glaze); color: var(--porcelain); font: 400 18px/1.6 var(--body); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+body { margin: 0; background: var(--night); color: var(--paper); font: 400 18px/1.6 var(--body); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
 a { color: inherit; }
 h1, h2, h3 { font-family: var(--display); font-weight: 800; letter-spacing: -0.02em; margin: 0; }
 p { margin: 0; }
-button { font: inherit; cursor: pointer; }
-:focus-visible { outline: 3px solid var(--brass); outline-offset: 3px; border-radius: 6px; }
+button { font: inherit; cursor: pointer; color: inherit; }
+:focus-visible { outline: 3px solid var(--saffron); outline-offset: 3px; border-radius: 8px; }
+.wrap { width: min(1200px, 100% - 32px); margin: 0 auto; }
 
-/* ---------- top bar ---------- */
-.nav { position: fixed; inset: 0 0 auto 0; z-index: 30; display: flex; align-items: center; gap: 16px; padding: 14px clamp(16px, 4vw, 48px); transition: background .3s, backdrop-filter .3s; }
-.nav.solid { background: rgba(15, 61, 46, .82); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
-.brand { display: flex; align-items: center; gap: 10px; font: 800 20px var(--display); text-decoration: none; margin-right: auto; }
-.brand svg { width: 30px; height: 30px; }
+/* scroll progress */
+#progress { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 60; background: linear-gradient(90deg, var(--saffron), var(--rose), var(--teal)); }
+
+/* ---------- nav ---------- */
+.nav { position: fixed; inset: 0 0 auto 0; z-index: 50; padding: 12px clamp(16px, 4vw, 40px); display: flex; align-items: center; gap: 14px; transition: background .3s, border-color .3s; border-bottom: 1px solid transparent; }
+.nav.solid { background: rgba(20, 13, 46, .78); backdrop-filter: blur(14px); border-color: var(--line); }
+.brand { display: flex; align-items: center; gap: 10px; font: 800 19px var(--display); text-decoration: none; margin-right: auto; }
+.brand svg { width: 32px; height: 32px; }
+.navlinks { display: flex; gap: 22px; font-size: 16px; color: var(--muted); }
+.navlinks a { text-decoration: none; transition: color .2s; }
+.navlinks a:hover { color: var(--paper); }
 .langs { display: flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
-.langs button { border: 0; background: none; color: var(--porcelain); padding: 4px 12px; border-radius: 999px; font-size: 15px; }
-.langs button[aria-pressed="true"] { background: var(--porcelain); color: var(--glaze); }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 12px; padding: 13px 22px; font: 600 17px var(--body); text-decoration: none; transition: transform .15s ease, background .2s; will-change: transform; }
-.btn-brass { background: var(--brass); color: var(--ink); }
-.btn-brass:hover { background: #dbb43a; }
-.btn-line { background: transparent; color: var(--porcelain); box-shadow: inset 0 0 0 1.5px var(--porcelain); }
-.btn-line:hover { background: rgba(238, 241, 236, .08); }
+.langs button { border: 0; background: none; padding: 4px 11px; border-radius: 999px; font-size: 15px; color: var(--paper); }
+.langs button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
+.btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 14px; padding: 14px 24px; font: 600 17px var(--body); text-decoration: none; transition: transform .15s ease, box-shadow .2s; }
 .btn:active { transform: scale(.97); }
 .btn[disabled] { opacity: .45; cursor: not-allowed; }
-.nav .btn { padding: 9px 16px; font-size: 15px; }
+.btn-hot { background: linear-gradient(135deg, var(--saffron), #FF7A3D); color: var(--ink); box-shadow: 0 10px 30px -10px rgba(255, 159, 28, .7); }
+.btn-hot::after { content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent); transform: skewX(-20deg); animation: shine 3.6s ease-in-out infinite; }
+@keyframes shine { 0%, 60% { left: -60%; } 100% { left: 130%; } }
+.btn-glass { background: rgba(255, 255, 255, .07); color: var(--paper); box-shadow: inset 0 0 0 1.5px var(--line); backdrop-filter: blur(8px); }
+.btn-glass:hover { background: rgba(255, 255, 255, .12); }
+.nav .btn { padding: 9px 16px; font-size: 15px; border-radius: 12px; }
 
-/* ---------- hero: a grid of blocks that adds up to a live chart ---------- */
-.hero { position: relative; height: 420vh; }
-.stage { position: sticky; top: 0; height: 100vh; overflow: hidden; }
-#floor { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.scrim { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(90deg, rgba(15,61,46,.92) 0%, rgba(15,61,46,.72) 34%, rgba(15,61,46,0) 62%), linear-gradient(0deg, rgba(15,61,46,.7), rgba(15,61,46,0) 40%); transition: opacity .4s; }
-.hero-copy { position: absolute; left: clamp(16px, 5vw, 72px); bottom: clamp(28px, 9vh, 96px); max-width: 640px; z-index: 2; transition: opacity .4s, transform .4s; }
-.hero-copy h1 { font-size: clamp(42px, 6vw, 88px); line-height: .95; text-wrap: balance; text-shadow: 0 2px 30px rgba(8, 30, 22, .6); }
-.hero-copy p { margin-top: 20px; max-width: 34em; font-size: clamp(17px, 1.5vw, 20px); color: #d9e2dc; text-shadow: 0 1px 12px rgba(8, 30, 22, .8); }
-.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
-.hint { margin-top: 18px; font-size: 15px; color: #b8c6be; display: flex; align-items: center; gap: 8px; }
-.hint i { display: inline-block; width: 22px; height: 34px; border: 2px solid #b8c6be; border-radius: 12px; position: relative; }
-.hint i::after { content: ""; position: absolute; left: 50%; top: 6px; width: 4px; height: 7px; margin-left: -2px; border-radius: 2px; background: #b8c6be; animation: wheel 1.8s infinite; }
-@keyframes wheel { 0% { transform: translateY(0); opacity: 1; } 80% { transform: translateY(12px); opacity: 0; } 100% { opacity: 0; } }
-.steps { position: absolute; right: clamp(16px, 5vw, 72px); top: 50%; transform: translateY(-50%); width: min(400px, 40vw); margin: 0; padding: 10px 22px; list-style: none; z-index: 2; background: rgba(10, 44, 33, .78); backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 22px; opacity: 0; transition: opacity .5s; }
-.steps.show { opacity: 1; }
-.steps li { display: grid; grid-template-columns: 44px 1fr; gap: 4px 14px; padding: 16px 0; opacity: .28; transition: opacity .4s, transform .4s; transform: translateX(14px); }
-.steps li.on { opacity: 1; transform: none; }
-.steps li.done { opacity: .55; transform: none; }
-.steps .num { grid-row: span 2; width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; font: 800 18px var(--display); background: rgba(238, 241, 236, .1); border: 1px solid var(--line); }
-.steps li.on .num { background: var(--brass); color: var(--ink); border-color: var(--brass); }
-.steps h3 { font-size: 26px; }
-.steps p { color: #c9d5ce; font-size: 16px; }
-.rail { position: absolute; right: clamp(16px, 5vw, 72px); bottom: 32px; width: min(380px, 40vw); height: 3px; background: var(--line); border-radius: 3px; z-index: 2; overflow: hidden; }
-.rail b { display: block; height: 100%; width: 0; background: var(--brass); }
-.stage .fallback { position: absolute; inset: 0; display: grid; place-items: center; color: #b8c6be; }
+/* ---------- hero ---------- */
+.hero { position: relative; min-height: 100vh; padding: 120px 0 60px; display: flex; align-items: center; overflow: hidden; isolation: isolate; }
+.aurora { position: absolute; inset: -20%; z-index: -2; filter: blur(70px) saturate(130%); opacity: .75; }
+.aurora i { position: absolute; border-radius: 50%; mix-blend-mode: screen; animation: drift 18s ease-in-out infinite alternate; }
+.aurora i:nth-child(1) { width: 46vw; height: 46vw; left: 50%; top: 5%; background: #5B3FD6; }
+.aurora i:nth-child(2) { width: 34vw; height: 34vw; left: 66%; top: 40%; background: var(--saffron); opacity: .55; animation-duration: 22s; animation-delay: -6s; }
+.aurora i:nth-child(3) { width: 30vw; height: 30vw; left: 20%; top: 55%; background: var(--teal); opacity: .45; animation-duration: 26s; animation-delay: -12s; }
+.aurora i:nth-child(4) { width: 22vw; height: 22vw; left: 8%; top: 10%; background: var(--rose); opacity: .35; animation-duration: 20s; }
+@keyframes drift { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-8vw, 6vh) scale(1.15); } 100% { transform: translate(6vw, -5vh) scale(.92); } }
+.dots { position: absolute; inset: 0; z-index: -1; background-image: radial-gradient(rgba(184, 169, 255, .22) 1px, transparent 1px); background-size: 26px 26px; mask-image: radial-gradient(ellipse at 60% 40%, #000 20%, transparent 70%); }
+.hero-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center; }
+.pill { display: inline-flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border-radius: 999px; background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px var(--line); font-size: 15px; text-decoration: none; margin-bottom: 22px; transition: background .2s; }
+.pill:hover { background: rgba(255, 255, 255, .14); }
+.pill b { background: var(--teal); color: var(--ink); padding: 2px 10px; border-radius: 999px; font-weight: 600; }
+.hero h1 { font-size: clamp(44px, 6.4vw, 90px); line-height: .98; }
+.rot { display: inline-block; position: relative; height: 1.02em; vertical-align: bottom; overflow: hidden; }
+.rot span { display: block; background: linear-gradient(90deg, var(--saffron), var(--rose) 60%, var(--lilac)); -webkit-background-clip: text; background-clip: text; color: transparent; transition: transform .6s cubic-bezier(.7, 0, .2, 1), opacity .6s; }
+.rot span.out { transform: translateY(-105%); opacity: 0; }
+.rot span.in { transform: translateY(105%); opacity: 0; }
+.hero .sub { margin-top: 22px; max-width: 32em; font-size: clamp(17px, 1.5vw, 20px); color: #d6cff7; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.chips > span { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--muted); padding: 6px 12px; border-radius: 10px; background: rgba(255, 255, 255, .05); }
+
+/* the dashboard mock-up */
+.stage { position: relative; perspective: 1400px; }
+.dash { position: relative; border-radius: 24px; padding: 18px; background: linear-gradient(160deg, rgba(47, 34, 102, .92), rgba(28, 19, 64, .94)); box-shadow: 0 40px 80px -30px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(184, 169, 255, .22); transform-style: preserve-3d; transform: rotateY(-12deg) rotateX(8deg); transition: transform .25s ease-out; }
+.dash-top { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.dash-top i { width: 10px; height: 10px; border-radius: 50%; background: #ffffff30; }
+.dash-top i:nth-child(1) { background: var(--rose); } .dash-top i:nth-child(2) { background: var(--saffron); } .dash-top i:nth-child(3) { background: var(--teal); }
+.dash-top small { margin-left: auto; color: var(--muted); font-size: 13px; }
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; transform: translateZ(30px); }
+.kpi { border-radius: 14px; padding: 12px; background: rgba(255, 255, 255, .06); }
+.kpi small { display: block; font-size: 13px; color: var(--muted); }
+.kpi b { font: 800 24px/1.2 var(--display); font-variant-numeric: tabular-nums; }
+.kpi em { display: block; font-style: normal; font-size: 13px; color: var(--teal); }
+.chart { margin-top: 12px; border-radius: 14px; padding: 14px; background: rgba(255, 255, 255, .05); height: 150px; display: flex; align-items: flex-end; gap: 7px; transform: translateZ(18px); }
+.chart div { flex: 1; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, var(--lilac), #6E58E0); height: 10%; transition: height 1s cubic-bezier(.3, 1.4, .5, 1); }
+.chart div:nth-child(7n) { background: linear-gradient(180deg, var(--saffron), #ff7a3d); }
+.rows { margin-top: 12px; display: grid; gap: 8px; transform: translateZ(24px); }
+.row { display: flex; align-items: center; gap: 10px; font-size: 15px; padding: 9px 12px; border-radius: 12px; background: rgba(255, 255, 255, .05); }
+.row span:first-child { flex: 1; }
+.tag { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+.tag.ok { background: rgba(34, 195, 166, .18); color: var(--teal); }
+.tag.low { background: rgba(255, 93, 115, .18); color: var(--rose); }
+.toastbox { position: absolute; right: -18px; top: 46%; width: 270px; transform: translateZ(80px); pointer-events: none; }
+.toastbox .t { display: grid; grid-template-columns: 30px 1fr; gap: 0 10px; padding: 11px 13px; border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: 0 20px 40px -14px rgba(0, 0, 0, .6); font-size: 14px; line-height: 1.35; animation: pop .55s cubic-bezier(.2, 1.5, .4, 1); }
+.toastbox .t span { grid-row: span 2; font-size: 22px; line-height: 30px; }
+.toastbox .t small { color: #5d5585; }
+@keyframes pop { from { opacity: 0; transform: translateY(18px) scale(.9); } }
+.float { position: absolute; padding: 9px 14px; border-radius: 14px; font-weight: 600; font-size: 15px; background: rgba(255, 255, 255, .1); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px var(--line); animation: bob 6s ease-in-out infinite; }
+.float.f1 { left: -44px; bottom: 26%; animation-delay: -1s; }
+.float.f2 { left: 8%; bottom: -24px; animation-delay: -3s; }
+.float.f3 { right: 8%; top: -24px; animation-delay: -2s; }
+@keyframes bob { 50% { transform: translateY(-12px); } }
+.demo-note { position: absolute; right: 18px; bottom: -30px; font-size: 13px; color: var(--muted); }
+
+/* ---------- marquee ---------- */
+.marquee { border-block: 1px solid var(--line); padding: 18px 0; overflow: hidden; background: rgba(255, 255, 255, .02); }
+.track { display: flex; gap: 14px; width: max-content; animation: slide 40s linear infinite; }
+.track.rev { animation-direction: reverse; margin-top: 12px; animation-duration: 48s; }
+.marquee:hover .track { animation-play-state: paused; }
+.track span { white-space: nowrap; padding: 10px 18px; border-radius: 999px; font-weight: 500; background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px var(--line); }
+@keyframes slide { to { transform: translateX(-50%); } }
+
+/* ---------- stats ---------- */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding: 70px 0 30px; }
+.stat b { display: block; font: 800 clamp(46px, 6vw, 76px)/1 var(--display); background: linear-gradient(180deg, #fff, var(--lilac)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.stat span { color: var(--muted); }
 
 /* ---------- sections ---------- */
-.wrap { width: min(1180px, 100% - 32px); margin: 0 auto; }
-section.block { padding: clamp(72px, 12vh, 140px) 0; position: relative; }
-.head { max-width: 680px; margin-bottom: 40px; }
-.head h2 { font-size: clamp(36px, 5vw, 64px); line-height: 1; }
-.head p { margin-top: 14px; color: #c9d5ce; font-size: 19px; }
+section.block { padding: clamp(70px, 11vh, 130px) 0; position: relative; }
+.head { max-width: 720px; margin-bottom: 42px; }
+.head h2 { font-size: clamp(36px, 5vw, 64px); line-height: 1.02; }
+.head p { margin-top: 14px; color: var(--muted); font-size: 19px; }
+.light { background: var(--paper); color: var(--ink); }
+.light .head p { color: #5d5585; }
 
-/* stock desk */
-.desk { background: var(--porcelain); color: var(--ink); border-radius: 28px 28px 0 0; }
-.desk .head p { color: #43544c; }
+/* bento with a spotlight that follows the pointer */
+.bento { display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: minmax(220px, auto); gap: 16px; }
+.card { --mx: 50%; --my: 50%; position: relative; overflow: hidden; border-radius: 24px; padding: 26px; background: linear-gradient(160deg, rgba(47, 34, 102, .75), rgba(28, 19, 64, .75)); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 10px; }
+.card::before { content: ""; position: absolute; inset: 0; background: radial-gradient(420px circle at var(--mx) var(--my), rgba(255, 159, 28, .16), transparent 45%); opacity: 0; transition: opacity .3s; pointer-events: none; }
+.card:hover::before { opacity: 1; }
+.card h3 { font-size: 24px; line-height: 1.1; }
+.card p { color: var(--muted); font-size: 16px; max-width: 30em; }
+.c-big { grid-column: span 4; grid-row: span 2; }
+.c-2 { grid-column: span 2; }
+.art { margin-top: auto; position: relative; }
+/* stock card art */
+.lots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
+.lot { border-radius: 16px; padding: 14px; background: rgba(255, 255, 255, .06); }
+.lot small { color: var(--muted); }
+.lot b { display: block; font: 800 30px var(--display); font-variant-numeric: tabular-nums; }
+.bar { height: 8px; border-radius: 8px; background: rgba(255, 255, 255, .1); overflow: hidden; margin-top: 8px; }
+.bar i { display: block; height: 100%; width: 0; border-radius: 8px; background: linear-gradient(90deg, var(--teal), var(--lilac)); transition: width 1.4s cubic-bezier(.3, 1, .4, 1); }
+.lot.hold .bar i { background: linear-gradient(90deg, var(--saffron), var(--rose)); }
+.feed { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 8px; }
+.feed li { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 14px; background: rgba(255, 255, 255, .05); font-size: 15px; animation: feedIn .5s cubic-bezier(.2, 1.2, .4, 1); }
+.feed li b { font: 800 17px var(--display); font-variant-numeric: tabular-nums; }
+.feed li .in { color: var(--teal); } .feed li .out { color: var(--rose); } .feed li .hold { color: var(--saffron); }
+.feed li time { color: var(--muted); font-size: 13px; }
+@keyframes feedIn { from { opacity: 0; transform: translateY(-10px); } }
+/* bill art */
+.receipt { width: 78%; margin: 6px auto 0; background: var(--paper); color: var(--ink); border-radius: 12px 12px 0 0; padding: 12px 14px; font-size: 14px; transform: translateY(70%); transition: transform 1.2s cubic-bezier(.2, 1, .3, 1); }
+.card.seen .receipt { transform: translateY(8%); }
+.receipt div { display: flex; justify-content: space-between; border-bottom: 1px dashed #c9c2e8; padding: 4px 0; }
+/* radar art */
+.radar { width: 150px; height: 150px; margin: 6px auto 0; position: relative; }
+.radar i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--teal); animation: ping 2.6s ease-out infinite; opacity: 0; }
+.radar i:nth-child(2) { animation-delay: .9s; } .radar i:nth-child(3) { animation-delay: 1.8s; }
+.radar b { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 6px rgba(34, 195, 166, .25); }
+@keyframes ping { 0% { transform: scale(.2); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+/* chat art */
+.bubbles { display: grid; gap: 8px; }
+.bubbles span { justify-self: start; padding: 8px 13px; border-radius: 14px 14px 14px 4px; background: rgba(255, 255, 255, .09); font-size: 14px; opacity: 0; transform: translateY(10px); transition: all .5s; }
+.bubbles span:nth-child(2) { justify-self: end; border-radius: 14px 14px 4px 14px; background: var(--teal); color: var(--ink); }
+.card.seen .bubbles span { opacity: 1; transform: none; }
+.card.seen .bubbles span:nth-child(2) { transition-delay: .5s; } .card.seen .bubbles span:nth-child(3) { transition-delay: 1s; }
+.lock { font-size: 44px; line-height: 1; }
+.word { font: 800 clamp(40px, 4vw, 58px)/1.1 var(--display); background: linear-gradient(90deg, var(--saffron), var(--rose)); -webkit-background-clip: text; background-clip: text; color: transparent; min-height: 1.2em; transition: opacity .35s; }
+
+/* ---------- PDF demo ---------- */
+.pdf-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 28px; align-items: start; }
+.drop { position: relative; border-radius: 24px; padding: 34px 26px; text-align: center; background: #fff; box-shadow: inset 0 0 0 2px #d9d2f7; transition: box-shadow .2s, background .2s; overflow: hidden; }
+.drop.over { box-shadow: inset 0 0 0 3px var(--saffron); background: #fff8ee; }
+.drop .doc { width: 110px; height: 140px; margin: 0 auto 18px; border-radius: 10px; background: #fff; box-shadow: 0 16px 30px -12px rgba(35, 24, 79, .45), inset 0 0 0 1px #e4dff7; position: relative; overflow: hidden; }
+.drop .doc::before { content: "PDF"; position: absolute; left: 10px; bottom: 10px; font: 800 14px var(--display); color: #fff; background: var(--rose); padding: 2px 8px; border-radius: 6px; }
+.drop .doc i { display: block; height: 6px; margin: 12px 12px 0; border-radius: 4px; background: #e6e1fa; }
+.drop .doc i:nth-child(2) { width: 60%; } .drop .doc i:nth-child(4) { width: 75%; }
+.scanline { position: absolute; left: 0; right: 0; height: 26px; top: -30px; background: linear-gradient(180deg, transparent, rgba(255, 159, 28, .55), transparent); }
+.drop.reading .scanline { animation: scan 1.1s ease-in-out infinite; }
+@keyframes scan { to { top: 150px; } }
+.drop p { color: #5d5585; font-size: 16px; }
+.drop .acts { justify-content: center; margin-top: 16px; }
+.btn-ink { background: var(--ink); color: var(--paper); }
+.btn-soft { background: #ebe7fb; color: var(--ink); }
+.priv { margin-top: 14px; font-size: 14px; color: #6e6699; }
+.ptable { border-radius: 20px; background: #fff; box-shadow: inset 0 0 0 1px #e4dff7; overflow: hidden; }
+.ptable table { width: 100%; border-collapse: collapse; font-size: 16px; }
+.ptable th { text-align: left; font-weight: 600; color: #5d5585; padding: 12px 14px; background: #f1eefc; font-size: 14px; }
+.ptable td { padding: 11px 14px; border-top: 1px solid #eeeaf9; }
+.ptable tr.new { animation: rowIn .45s ease both; }
+@keyframes rowIn { from { opacity: 0; transform: translateX(-12px); background: #fff3e0; } }
+.ptable .empty td { color: #8a83ad; text-align: center; padding: 40px 14px; }
+.pfoot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid #eeeaf9; font-size: 15px; color: #5d5585; flex-wrap: wrap; }
+
+/* ---------- stock desk ---------- */
 .desk-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 28px; align-items: stretch; }
-.shelf-box { position: relative; min-height: 440px; border-radius: 20px; background: linear-gradient(#dfe5e0, #cfd7d1); overflow: hidden; }
+.shelf-box { position: relative; min-height: 440px; border-radius: 24px; background: radial-gradient(ellipse at 50% 20%, #3a2c7a, #1c1340 70%); overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
 #shelf { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y; }
 #shelf.pointing { cursor: pointer; }
-.shelf-tag { position: absolute; left: 16px; top: 14px; background: var(--glaze); color: var(--porcelain); padding: 6px 12px; border-radius: 8px; font-size: 15px; z-index: 2; }
+.shelf-tag { position: absolute; left: 16px; top: 14px; background: rgba(255, 255, 255, .12); backdrop-filter: blur(6px); padding: 6px 12px; border-radius: 10px; font-size: 15px; z-index: 2; }
 .panel { display: flex; flex-direction: column; gap: 18px; }
-.reads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: #c7d0ca; border-radius: 16px; overflow: hidden; }
-.reads div { background: #f8faf7; padding: 14px 16px; }
-.reads small { display: block; color: #5b6b63; font-size: 15px; }
+.reads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.reads div { background: rgba(255, 255, 255, .06); border-radius: 16px; padding: 14px 16px; box-shadow: inset 0 0 0 1px var(--line); }
+.reads small { display: block; color: var(--muted); font-size: 15px; }
 .reads b { font: 800 40px/1.1 var(--display); font-variant-numeric: tabular-nums; }
-.reads .hold b { color: #9a7a10; }
-.reads .broken b { color: var(--rust); }
-.alert { padding: 12px 16px; border-radius: 12px; background: #e3ece6; color: #24493a; font-weight: 500; transition: background .3s, color .3s; }
-.alert.low { background: #f7e3dc; color: #8a2f19; }
+.reads .hold b { color: var(--saffron); }
+.reads .broken b { color: var(--rose); }
+.alert { padding: 12px 16px; border-radius: 14px; background: rgba(34, 195, 166, .14); color: #8ff0de; font-weight: 500; transition: background .3s, color .3s; }
+.alert.low { background: rgba(255, 93, 115, .16); color: #ffb3be; }
 .acts { display: flex; flex-wrap: wrap; gap: 10px; }
 .acts .btn { padding: 11px 16px; font-size: 16px; }
-.btn-glaze { background: var(--glaze); color: var(--porcelain); }
-.btn-glaze:hover { background: var(--glaze-2); }
-.btn-soft { background: #e2e8e3; color: var(--ink); }
-.btn-soft:hover { background: #d6ded8; }
-.log { list-style: none; margin: 0; padding: 0; border-top: 1px solid #cdd6d0; font-size: 16px; }
-.log li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #dde3de; animation: logIn .35s ease; }
-.log time { color: #6a7a72; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.log { list-style: none; margin: 0; padding: 0; font-size: 16px; }
+.log li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); animation: logIn .35s ease; }
+.log time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @keyframes logIn { from { opacity: 0; transform: translateY(-6px); } }
-.log-title { font: 600 15px var(--body); color: #5b6b63; margin-bottom: 4px; }
+.log-title { font-weight: 600; font-size: 15px; color: var(--muted); margin-bottom: 4px; }
 
-/* staff day */
-.staff { background: var(--porcelain); color: var(--ink); }
+/* ---------- team day ---------- */
 .staff-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 28px; }
-.staff .head p { color: #43544c; }
-.geo { position: relative; border-radius: 20px; background: #e2e8e3; overflow: hidden; touch-action: none; user-select: none; }
+.geo { position: relative; border-radius: 24px; background: #ece8fb; overflow: hidden; touch-action: none; user-select: none; }
 .geo svg { display: block; width: 100%; height: auto; }
-.geo .status { position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; background: rgba(248, 250, 247, .94); border-radius: 14px; padding: 12px 14px; }
+.geo .status { position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; background: rgba(255, 255, 255, .95); border-radius: 16px; padding: 12px 14px; }
 .geo .status p { font-weight: 500; }
-.geo .status p.out { color: #8a2f19; }
+.geo .status p.out { color: #c2304a; }
 #pin { cursor: grab; }
-#pin:active { cursor: grabbing; }
-.phone { background: var(--ink); color: var(--porcelain); border-radius: 30px; padding: 18px; display: flex; flex-direction: column; gap: 12px; min-height: 100%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
-.phone-top { display: flex; justify-content: space-between; color: #9fb0a7; font-size: 14px; }
-.phone .empty { color: #8fa197; font-size: 16px; padding: 18px 0; }
-.note { background: #1d3229; border-radius: 16px; padding: 12px 14px; display: grid; grid-template-columns: 34px 1fr; gap: 2px 10px; animation: noteIn .5s cubic-bezier(.2, 1.4, .4, 1); }
+.phone { background: var(--ink); color: var(--paper); border-radius: 32px; padding: 18px; display: flex; flex-direction: column; gap: 12px; min-height: 100%; box-shadow: 0 30px 60px -30px rgba(20, 13, 46, .6), inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.phone-top { display: flex; justify-content: space-between; color: var(--muted); font-size: 14px; }
+.phone .empty { color: #8f86bd; font-size: 16px; padding: 18px 0; }
+.note { background: #241a52; border-radius: 16px; padding: 12px 14px; display: grid; grid-template-columns: 34px 1fr; gap: 2px 10px; animation: pop .5s cubic-bezier(.2, 1.4, .4, 1); }
 .note .ico { grid-row: span 2; font-size: 24px; line-height: 34px; }
 .note b { font-weight: 600; }
-.note small { color: #a9bab1; font-size: 15px; }
-@keyframes noteIn { from { opacity: 0; transform: translateY(-14px) scale(.96); } }
+.note small { color: var(--muted); font-size: 15px; }
 .emp-acts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
 .ring { width: 54px; height: 54px; flex: none; }
 .ring circle { fill: none; stroke-width: 6; }
-.lunch-note { font-size: 15px; color: #5b6b63; }
+.lunch-note { font-size: 15px; color: #5d5585; }
 .day { list-style: none; margin: 56px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); position: relative; }
-.day::before { content: ""; position: absolute; left: 0; right: 0; top: 11px; height: 3px; background: #cdd6d0; }
-.day::after { content: ""; position: absolute; left: 0; top: 11px; height: 3px; width: var(--fill, 0%); background: var(--glaze); transition: width .2s linear; }
-.day li { position: relative; padding: 36px 14px 0 0; font-size: 16px; color: #43544c; }
-.day li::before { content: ""; position: absolute; left: 0; top: 4px; width: 17px; height: 17px; border-radius: 50%; background: var(--porcelain); border: 3px solid #b6c1ba; z-index: 1; transition: border-color .3s, background .3s; }
-.day li.lit::before { border-color: var(--glaze); background: var(--brass); }
+.day::before { content: ""; position: absolute; left: 0; right: 0; top: 11px; height: 3px; background: #dcd5f6; }
+.day::after { content: ""; position: absolute; left: 0; top: 11px; height: 3px; width: var(--fill, 0%); background: linear-gradient(90deg, var(--saffron), var(--rose)); transition: width .2s linear; }
+.day li { position: relative; padding: 36px 14px 0 0; font-size: 16px; color: #5d5585; }
+.day li::before { content: ""; position: absolute; left: 0; top: 4px; width: 17px; height: 17px; border-radius: 50%; background: var(--paper); border: 3px solid #c9c0ee; z-index: 1; transition: border-color .3s, background .3s; }
+.day li.lit::before { border-color: var(--rose); background: var(--saffron); }
 .day time { display: block; font: 800 24px var(--display); color: var(--ink); }
-.day-title { font: 800 26px var(--display); margin-top: 64px; }
+.day-title { font-size: 26px; margin-top: 64px; }
 
-/* module wall: cards laid edge to edge */
-.wall { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: #0a2c21; padding: 6px; border-radius: 6px; }
-.tile { perspective: 900px; aspect-ratio: 1; border: 0; padding: 0; background: none; color: inherit; text-align: left; }
-.tile .in { display: block; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.3, 1.3, .5, 1); }
-.tile.flip .in { transform: rotateY(180deg); }
-.tile .face { position: absolute; inset: 0; backface-visibility: hidden; padding: clamp(14px, 2vw, 24px); display: flex; flex-direction: column; justify-content: space-between; border-radius: 3px; overflow: hidden; }
-.tile .front { background: var(--c, #e9ece7); color: var(--ink); }
-.tile .front::after { content: ""; position: absolute; inset: 0; background: linear-gradient(125deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 62%, rgba(255,255,255,.18) 100%); pointer-events: none; }
-.tile .front svg { width: 40px; height: 40px; }
-.tile .front h3 { font-size: clamp(19px, 2vw, 27px); line-height: 1.05; }
-.tile .back { background: var(--ink); color: var(--porcelain); transform: rotateY(180deg); font-size: clamp(15px, 1.3vw, 17px); justify-content: flex-start; gap: 10px; }
-.tile .back h3 { font-size: 19px; color: var(--brass); }
+/* ---------- owner / employee switch ---------- */
+.seg { display: inline-flex; padding: 5px; border-radius: 16px; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--line); margin-bottom: 26px; position: relative; }
+.seg button { position: relative; z-index: 1; border: 0; background: none; padding: 10px 22px; border-radius: 12px; font-weight: 600; transition: color .3s; }
+.seg button[aria-pressed="true"] { color: var(--ink); }
+.seg .knob { position: absolute; top: 5px; bottom: 5px; border-radius: 12px; background: var(--saffron); transition: left .4s cubic-bezier(.5, 1.5, .5, 1), width .4s; }
+.views { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0; padding: 0; }
+.views li { list-style: none; display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; border-radius: 18px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--line); transition: opacity .35s, transform .35s; }
+.views li.off { opacity: .28; transform: scale(.98); }
+.views li span { font-size: 24px; }
 
-/* closing */
-.close { text-align: left; padding-bottom: 60px; }
-.close h2 { font-size: clamp(48px, 9vw, 128px); line-height: .9; }
-.close p { margin-top: 18px; color: #c9d5ce; max-width: 34em; }
-footer { padding: 28px 0 40px; border-top: 1px solid var(--line); color: #9fb0a7; font-size: 15px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+/* ---------- steps ---------- */
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.step { position: relative; padding: 26px; border-radius: 24px; background: #fff; box-shadow: inset 0 0 0 1px #e4dff7; }
+.step .n { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font: 800 20px var(--display); background: var(--ink); color: var(--saffron); margin-bottom: 16px; }
+.step h3 { font-size: 23px; }
+.step p { color: #5d5585; font-size: 16px; margin-top: 8px; }
 
-/* follow-the-pointer glow (desktop) */
-.glow { position: fixed; width: 420px; height: 420px; margin: -210px 0 0 -210px; border-radius: 50%; pointer-events: none; z-index: 1; background: radial-gradient(circle, rgba(201, 162, 39, .14), rgba(201, 162, 39, 0) 65%); transition: opacity .3s; opacity: 0; }
+/* ---------- FAQ ---------- */
+.faq { max-width: 860px; }
+.faq details { border-bottom: 1px solid var(--line); }
+.faq summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 22px 0; font: 700 21px/1.3 var(--display); }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; font: 400 30px/1 var(--body); color: var(--saffron); transition: transform .3s; }
+.faq details[open] summary::after { transform: rotate(45deg); }
+.faq details p { color: var(--muted); padding: 0 0 22px; max-width: 40em; }
 
-@media (max-width: 900px) {
-  .steps { top: 84px; transform: none; width: auto; left: 16px; right: 16px; }
-  .steps li { display: none; padding: 0; grid-template-columns: 40px 1fr; }
-  .steps li.on { display: grid; }
-  .steps .num { width: 40px; height: 40px; }
-  .steps h3 { font-size: 22px; }
-  .rail { left: 16px; right: 16px; width: auto; bottom: 18px; }
-  .hero-copy { bottom: 40px; right: 16px; }
-  .desk-grid, .staff-grid { grid-template-columns: 1fr; }
-  .shelf-box { min-height: 340px; }
-  .wall { grid-template-columns: repeat(2, 1fr); }
+/* ---------- closing ---------- */
+.final { position: relative; border-radius: 32px; padding: clamp(36px, 6vw, 80px); overflow: hidden; isolation: isolate; }
+.final::before { content: ""; position: absolute; inset: -2px; z-index: -2; border-radius: 34px; background: conic-gradient(from var(--a, 0deg), var(--saffron), var(--rose), var(--lilac), var(--teal), var(--saffron)); animation: spin 8s linear infinite; }
+.final::after { content: ""; position: absolute; inset: 2px; z-index: -1; border-radius: 30px; background: radial-gradient(ellipse at 20% 0%, #3a2c7a, var(--night) 70%); }
+@property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes spin { to { --a: 360deg; } }
+.final h2 { font-size: clamp(44px, 7vw, 100px); line-height: .95; }
+.final p { margin-top: 18px; color: var(--muted); max-width: 34em; }
+footer { padding: 34px 0 44px; color: var(--muted); font-size: 15px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+
+/* reveal on scroll (one gentle rise) */
+.rv { opacity: 0; transform: translateY(26px); transition: opacity .8s ease, transform .8s cubic-bezier(.2, .8, .2, 1); }
+.rv.seen { opacity: 1; transform: none; }
+
+@media (max-width: 980px) {
+  .navlinks { display: none; }
+  .hero-grid, .pdf-grid, .desk-grid, .staff-grid { grid-template-columns: 1fr; }
+  .stage { margin-top: 20px; }
+  .dash { transform: none; }
+  .toastbox { right: 8px; top: auto; bottom: -40px; width: 250px; }
+  .float.f1 { left: 4px; }
+  .bento { grid-template-columns: 1fr 1fr; }
+  .c-big, .c-2 { grid-column: span 2; grid-row: auto; }
+  .stats { grid-template-columns: 1fr 1fr; }
+  .views, .steps { grid-template-columns: 1fr; }
   .day { grid-template-columns: 1fr; gap: 18px; }
   .day::before, .day::after { left: 7px; right: auto; top: 0; bottom: 0; width: 3px; height: auto; }
   .day::after { height: var(--fill, 0%); }
   .day li { padding: 0 0 0 36px; }
-  .nav .login-txt { display: none; }
-  .glow { display: none; }
+  .shelf-box { min-height: 340px; }
 }
-@media (max-width: 520px) { .langs button { padding: 4px 9px; } .brand span { display: none; } }
+@media (max-width: 560px) {
+  .brand span { display: none; }
+  .langs button { padding: 4px 8px; }
+  .kpis { grid-template-columns: 1fr 1fr; }
+  .kpis .kpi:nth-child(3) { display: none; }
+  .float { display: none; }
+  .reads b { font-size: 32px; }
+}
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .hero { height: auto; }
-  .stage { position: relative; height: 100vh; }
-  .steps li { opacity: 1; transform: none; }
-  .tile .in, .note, .log li { transition: none; animation: none; }
+  .aurora i, .track, .float, .btn-hot::after, .final::before, .radar i { animation: none; }
+  .rv { opacity: 1; transform: none; transition: none; }
+  .dash { transition: none; }
 }
 </style>
 </head>
 <body>
-<div class="glow" id="glow" aria-hidden="true"></div>
+<div id="progress" aria-hidden="true"></div>
 
 <header class="nav" id="nav">
   <a class="brand" href="#top" aria-label="Pro Inventory home">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="2" fill="#EEF1EC"/><rect x="17" y="3" width="12" height="12" rx="2" fill="#C9A227"/><rect x="3" y="17" width="12" height="12" rx="2" fill="#8A9490"/><rect x="17" y="17" width="12" height="12" rx="2" fill="#EEF1EC" opacity=".55"/></svg>
+    <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9F1C"/><stop offset="1" stop-color="#FF5D73"/></linearGradient></defs><rect x="2" y="2" width="28" height="28" rx="9" fill="url(#lg)"/><path d="M9 21V11h8a4 4 0 0 1 0 8h-8" fill="none" stroke="#150F2E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span>Pro Inventory</span>
   </a>
+  <nav class="navlinks" aria-label="Sections">
+    <a href="#features" data-t="nFeatures">Features</a><a href="#pdf" data-t="nPdf">PDF upload</a><a href="#try" data-t="nTry">Try it</a><a href="#faq" data-t="nFaq">Questions</a>
+  </nav>
   <div class="langs" role="group" aria-label="Language">
     <button data-lang="en" aria-pressed="true">EN</button><button data-lang="hi" aria-pressed="false" lang="hi">हिं</button><button data-lang="mr" aria-pressed="false" lang="mr">मरा</button>
   </div>
-  <a class="btn btn-brass go-app" href="index.html?app"><span data-t="login">Log in</span></a>
+  <a class="btn btn-hot go-app" href="index.html?app"><span data-t="login">Log in</span></a>
 </header>
 
 <main id="top">
-  <!-- 1. the business grid: move across it, click it, scroll to see it add up -->
-  <section class="hero" id="hero" aria-label="Pro Inventory">
-    <div class="stage">
-      <canvas id="floor" aria-hidden="true"></canvas>
-      <div class="scrim" id="scrim" aria-hidden="true"></div>
-      <div class="hero-copy" id="heroCopy">
-        <h1 data-t="h1">Your whole business. One live screen.</h1>
-        <p data-t="sub">Stock, billing, customers, staff attendance, payroll and marketing, in one app that owners and employees share. In English, हिंदी and मराठी.</p>
-        <div class="hero-actions">
-          <a class="btn btn-brass go-app" href="index.html?app" data-t="owner">Owner login</a>
-          <a class="btn btn-line go-app" href="index.html?app" data-t="emp">Employee login</a>
+  <!-- 1. hero -->
+  <section class="hero">
+    <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="dots" aria-hidden="true"></div>
+    <div class="wrap hero-grid">
+      <div>
+        <a class="pill" href="#pdf"><b data-t="new">New</b><span data-t="newTxt">Upload your stock from a PDF</span></a>
+        <h1><span data-t="h1a">Run your</span> <span class="rot" id="rot"><span>business</span></span><br><span data-t="h1b">from one screen.</span></h1>
+        <p class="sub" data-t="sub">Stock, billing, customers, staff attendance, payroll and marketing, in one app that owners and employees share.</p>
+        <div class="cta">
+          <a class="btn btn-hot go-app" href="index.html?app" data-t="owner">Owner login</a>
+          <a class="btn btn-glass go-app" href="index.html?app" data-t="emp">Employee login</a>
         </div>
-        <p class="hint"><i aria-hidden="true"></i><span data-t="hint">Move across the grid, click to send a ripple, scroll to see it add up.</span></p>
+        <div class="chips">
+          <span>🌐 <span data-t="c1">English, हिंदी, मराठी</span></span>
+          <span>📱 <span data-t="c2">Works on any phone</span></span>
+          <span>🔒 <span data-t="c3">Salaries stay with the owner</span></span>
+        </div>
       </div>
-      <ol class="steps" id="steps">
-        <li><span class="num">1</span><h3 data-t="s1">Stock</h3><p data-t="s1p">Stock In and Out by lot, items held for customers, broken items written off. Type it or read it from a photo.</p></li>
-        <li><span class="num">2</span><h3 data-t="s2">Customers</h3><p data-t="s2p">Every enquiry saved with a follow-up date, and credit tracked until it is paid.</p></li>
-        <li><span class="num">3</span><h3 data-t="s3">Team</h3><p data-t="s3p">Attendance from inside the workplace, shifts, lunch breaks, tasks and payroll.</p></li>
-        <li><span class="num">4</span><h3 data-t="s4">Sales</h3><p data-t="s4p">Bills, a Tally bill read from a photo, and one report of the whole day.</p></li>
-      </ol>
-      <div class="rail" aria-hidden="true"><b id="rail"></b></div>
+      <div class="stage" id="stage">
+        <div class="dash" id="dash" aria-hidden="true">
+          <div class="dash-top"><i></i><i></i><i></i><small data-t="dashT">Today</small></div>
+          <div class="kpis">
+            <div class="kpi"><small data-t="k1">Sales</small><b>₹<span data-count="48250">0</span></b><em>▲ 12%</em></div>
+            <div class="kpi"><small data-t="k2">Items in stock</small><b data-count="1284">0</b><em data-t="k2s">6 low</em></div>
+            <div class="kpi"><small data-t="k3">Staff present</small><b><span data-count="7">0</span>/8</b><em data-t="k3s">1 on lunch</em></div>
+          </div>
+          <div class="chart" id="chart"></div>
+          <div class="rows">
+            <div class="row"><span>Ceiling Fan 1200mm</span><span class="tag ok" data-t="inStock">In stock</span></div>
+            <div class="row"><span>LED Bulb 9W</span><span class="tag low" data-t="lowT">Low stock</span></div>
+          </div>
+          <div class="toastbox" id="toasts"></div>
+        </div>
+        <span class="float f1">📄 PDF → <span data-t="fStock">stock</span></span>
+        <span class="float f2">🍱 <span data-t="fLunch">Lunch alert</span></span>
+        <span class="float f3">🧾 <span data-t="fBill">Bill saved</span></span>
+        <span class="demo-note" data-t="demoNote">Sample figures for this preview.</span>
+      </div>
     </div>
   </section>
 
-  <!-- 2. a live demo shelf -->
-  <section class="block desk" id="desk">
+  <!-- 2. what is inside, moving -->
+  <div class="marquee" aria-label="Modules">
+    <div class="track" id="trk1"></div>
+    <div class="track rev" id="trk2"></div>
+  </div>
+
+  <div class="wrap stats" id="stats">
+    <div class="stat rv"><b data-count="12" data-suffix="+">0</b><span data-t="st1">modules in one app</span></div>
+    <div class="stat rv"><b data-count="3">0</b><span data-t="st2">languages</span></div>
+    <div class="stat rv"><b data-count="3">0</b><span data-t="st3">ways to add stock: Excel, photo, PDF</span></div>
+    <div class="stat rv"><b data-count="0">0</b><span data-t="st4">paper registers</span></div>
+  </div>
+
+  <!-- 3. bento -->
+  <section class="block" id="features">
     <div class="wrap">
-      <div class="head">
-        <h2 data-t="deskH">Try the stock desk</h2>
-        <p data-t="deskP">A demo shelf, nothing is saved. Click a box to hold it for a customer, drag to turn the shelf.</p>
+      <div class="head rv"><h2 data-t="fH">Everything your business runs on</h2><p data-t="fP">Each part talks to the others: a bill lowers the stock, attendance feeds the payroll, an enquiry becomes a sale.</p></div>
+      <div class="bento">
+        <article class="card c-big rv">
+          <h3 data-t="b1">Stock that is always right</h3>
+          <p data-t="b1p">Stock In and Out by lot, items held for customers, broken items written off, a low-stock alert before you run out.</p>
+          <div class="art lots" id="lots">
+            <div class="lot"><small>Lot A</small><b data-count="128">0</b><div class="bar"><i data-w="78"></i></div></div>
+            <div class="lot hold"><small data-t="held">On hold</small><b data-count="24">0</b><div class="bar"><i data-w="34"></i></div></div>
+            <div class="lot"><small>Lot B</small><b data-count="9">0</b><div class="bar"><i data-w="12"></i></div></div>
+          </div>
+          <ul class="feed" id="feed" aria-hidden="true"></ul>
+        </article>
+        <article class="card c-2 rv">
+          <h3 data-t="b2">Bills in seconds</h3>
+          <p data-t="b2p">Make a bill, or read a Tally bill from a photo.</p>
+          <div class="art"><div class="receipt"><div><span>LED Bulb 9W × 20</span><b>₹1,300</b></div><div><span>Switch Board</span><b>₹220</b></div><div><span data-t="total">Total</span><b>₹1,520</b></div></div></div>
+        </article>
+        <article class="card c-2 rv">
+          <h3 data-t="b3">Attendance by location</h3>
+          <p data-t="b3p">Only inside the workplace. Shifts, late marks and lunch.</p>
+          <div class="art radar"><i></i><i></i><i></i><b></b></div>
+        </article>
+        <article class="card c-2 rv">
+          <h3 data-t="b4">Customers and follow-ups</h3>
+          <p data-t="b4p">Every enquiry saved, with a reminder to call back. Credit tracked till paid.</p>
+          <div class="art bubbles"><span data-t="bub1">Do you have the 9W bulb?</span><span data-t="bub2">Yes, 150 in stock 👍</span><span data-t="bub3">Follow-up set for Monday</span></div>
+        </article>
+        <article class="card c-2 rv">
+          <div class="lock" aria-hidden="true">🔐</div>
+          <h3 data-t="b5">Payroll the owner controls</h3>
+          <p data-t="b5p">Salary from attendance, overtime and late fines. Employees never see salaries or advances.</p>
+        </article>
+        <article class="card c-2 rv">
+          <h3 data-t="b6">Speaks your language</h3>
+          <div class="art"><div class="word" id="word">Stock</div></div>
+          <p data-t="b6p">Every screen in English, हिंदी or मराठी.</p>
+        </article>
       </div>
+    </div>
+  </section>
+
+  <!-- 4. PDF upload, works for real in the browser -->
+  <section class="block light" id="pdf">
+    <div class="wrap">
+      <div class="head rv"><h2 data-t="pH">Upload your stock from a PDF</h2><p data-t="pP">Drop a supplier bill, price list or stock list. Pro Inventory reads every line, matches it to your products, and you check it before anything is saved.</p></div>
+      <div class="pdf-grid">
+        <div class="drop rv" id="drop">
+          <div class="doc" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><div class="scanline"></div></div>
+          <p data-t="dropP">Drop a PDF here, or try it with a sample bill.</p>
+          <div class="acts">
+            <button class="btn btn-ink" id="pdfSample" data-t="sample">Try a sample bill</button>
+            <label class="btn btn-soft" for="pdfOwn" data-t="own">Choose my PDF</label>
+            <input id="pdfOwn" type="file" accept="application/pdf,.pdf" hidden>
+          </div>
+          <p class="priv" data-t="priv">Your PDF is read right here in your browser. Nothing is uploaded or saved on this page.</p>
+        </div>
+        <div class="ptable rv">
+          <table><thead><tr><th data-t="thItem">Product</th><th data-t="thSize">Size</th><th data-t="thQty">Qty</th><th data-t="thRate">Rate</th></tr></thead>
+            <tbody id="pBody"><tr class="empty"><td colspan="4" data-t="pEmpty">The products from the PDF appear here.</td></tr></tbody></table>
+          <div class="pfoot"><span id="pCount"></span><span data-t="pScan">Scanned PDFs are read by the AI reader inside the app.</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. stock desk -->
+  <section class="block" id="try">
+    <div class="wrap">
+      <div class="head rv"><h2 data-t="deskH">Try the stock desk</h2><p data-t="deskP">A demo shelf, nothing is saved. Click a box to hold it for a customer, drag to turn the shelf.</p></div>
       <div class="desk-grid">
-        <div class="shelf-box">
+        <div class="shelf-box rv">
           <span class="shelf-tag notr">Item 1042 · Lot A · Min alert 8</span>
           <canvas id="shelf" aria-label="Demo shelf with boxes of stock"></canvas>
         </div>
-        <div class="panel">
+        <div class="panel rv">
           <div class="reads" aria-live="polite">
             <div><small data-t="avail">Available</small><b id="rAvail">0</b></div>
             <div class="hold"><small data-t="onhold">On hold</small><b id="rHold">0</b></div>
@@ -258,53 +494,47 @@ footer { padding: 28px 0 40px; border-top: 1px solid var(--line); color: #9fb0a7
           </div>
           <p class="alert" id="alert" aria-live="polite"></p>
           <div class="acts">
-            <button class="btn btn-glaze" id="bIn" data-t="bIn">Receive 6 boxes</button>
-            <button class="btn btn-soft" id="bOut" data-t="bOut">Sell 3 boxes</button>
-            <button class="btn btn-soft" id="bBrk" data-t="bBrk">Mark 1 broken</button>
+            <button class="btn btn-hot" id="bIn" data-t="bIn">Receive 6 boxes</button>
+            <button class="btn btn-glass" id="bOut" data-t="bOut">Sell 3 boxes</button>
+            <button class="btn btn-glass" id="bBrk" data-t="bBrk">Mark 1 broken</button>
           </div>
-          <div>
-            <p class="log-title" data-t="moves">Movements</p>
-            <ul class="log" id="log"></ul>
-          </div>
+          <div><p class="log-title" data-t="moves">Movements</p><ul class="log" id="log"></ul></div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- 3. the staff day -->
-  <section class="block staff" id="staff">
+  <!-- 6. team day -->
+  <section class="block light" id="staff">
     <div class="wrap">
-      <div class="head">
-        <h2 data-t="staffH">Your team's day, without the register</h2>
-        <p data-t="staffP">Attendance works only inside the workplace. Drag the pin out of the circle and back.</p>
-      </div>
+      <div class="head rv"><h2 data-t="staffH">Your team's day, without the register</h2><p data-t="staffP">Attendance works only inside the workplace. Drag the pin out of the circle and back.</p></div>
       <div class="staff-grid">
-        <div>
+        <div class="rv">
           <div class="geo" id="geo">
             <svg viewBox="0 0 600 400" aria-hidden="true" id="geoSvg">
-              <defs><pattern id="road" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#e2e8e3"/><path d="M0 40V0h40" fill="none" stroke="#d3dbd5" stroke-width="1"/></pattern></defs>
+              <defs><pattern id="road" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#ece8fb"/><path d="M0 40V0h40" fill="none" stroke="#ddd6f6" stroke-width="1"/></pattern></defs>
               <rect width="600" height="400" fill="url(#road)"/>
-              <path d="M0 250 C 160 230, 300 300, 600 260" stroke="#f8faf7" stroke-width="26" fill="none"/>
-              <path d="M380 0 C 360 140, 420 260, 400 400" stroke="#f8faf7" stroke-width="20" fill="none"/>
-              <circle cx="260" cy="190" r="120" fill="rgba(15,61,46,.10)" stroke="#0F3D2E" stroke-width="2" stroke-dasharray="6 6" id="fence"/>
-              <rect x="226" y="160" width="68" height="56" rx="6" fill="#0F3D2E"/>
-              <path d="M222 164 l38 -26 l38 26z" fill="#C9A227"/>
-              <text x="260" y="236" text-anchor="middle" font-family="Hind" font-size="15" fill="#0F3D2E" data-t="shop">Workplace</text>
+              <path d="M0 250 C 160 230, 300 300, 600 260" stroke="#fff" stroke-width="26" fill="none"/>
+              <path d="M380 0 C 360 140, 420 260, 400 400" stroke="#fff" stroke-width="20" fill="none"/>
+              <circle cx="260" cy="190" r="120" fill="rgba(34,195,166,.12)" stroke="#22C3A6" stroke-width="2" stroke-dasharray="6 6" id="fence"/>
+              <rect x="226" y="160" width="68" height="56" rx="8" fill="#23184F"/>
+              <path d="M222 164 l38 -26 l38 26z" fill="#FF9F1C"/>
+              <text x="260" y="236" text-anchor="middle" font-family="Hind" font-size="15" fill="#23184F" data-t="shop">Workplace</text>
               <g id="pin" transform="translate(470 120)">
                 <ellipse cx="0" cy="4" rx="12" ry="4" fill="rgba(0,0,0,.2)"/>
-                <path d="M0 0 C -16 -18, -16 -44, 0 -44 C 16 -44, 16 -18, 0 0z" fill="#B5452B"/>
-                <circle cx="0" cy="-30" r="7" fill="#EEF1EC"/>
+                <path d="M0 0 C -16 -18, -16 -44, 0 -44 C 16 -44, 16 -18, 0 0z" fill="#FF5D73"/>
+                <circle cx="0" cy="-30" r="7" fill="#fff"/>
               </g>
             </svg>
-            <div class="status"><p id="geoTxt"></p><button class="btn btn-glaze" id="bAtt" data-t="att">Attendance In</button></div>
+            <div class="status"><p id="geoTxt"></p><button class="btn btn-ink" id="bAtt" data-t="att">Attendance In</button></div>
           </div>
           <div class="emp-acts">
-            <button class="btn btn-brass" id="bLunch" disabled data-t="lunch">Lunch time</button>
-            <svg class="ring" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="22" stroke="#d3dbd5"/><circle id="ringArc" cx="27" cy="27" r="22" stroke="#C9A227" stroke-dasharray="138.2" stroke-dashoffset="138.2" transform="rotate(-90 27 27)" stroke-linecap="round"/></svg>
-            <span class="lunch-note" id="lunchNote" data-t="lunchNote">One hour, shown here in 60 seconds.</span>
+            <button class="btn btn-hot" id="bLunch" disabled data-t="lunch">Lunch time</button>
+            <svg class="ring" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="22" stroke="#ddd6f6"/><circle id="ringArc" cx="27" cy="27" r="22" stroke="#FF9F1C" stroke-dasharray="138.2" stroke-dashoffset="138.2" transform="rotate(-90 27 27)" stroke-linecap="round"/></svg>
+            <span class="lunch-note" data-t="lunchNote">One hour, shown here in 60 seconds.</span>
           </div>
         </div>
-        <div class="phone" aria-live="polite">
+        <div class="phone rv" aria-live="polite">
           <div class="phone-top"><span data-t="ownerPhone">Owner's phone</span><span id="clock"></span></div>
           <div id="notes"><p class="empty" data-t="noNotes">Notifications for the owner appear here.</p></div>
         </div>
@@ -320,24 +550,59 @@ footer { padding: 28px 0 40px; border-top: 1px solid var(--line); color: #9fb0a7
     </div>
   </section>
 
-  <!-- 4. modules as a wall of cards -->
-  <section class="block" id="modules">
+  <!-- 7. what each person sees -->
+  <section class="block" id="roles">
     <div class="wrap">
-      <div class="head">
-        <h2 data-t="modH">Everything else your business runs on</h2>
-        <p data-t="modP">Tap a card to turn it over.</p>
-      </div>
-      <div class="wall" id="wall"></div>
+      <div class="head rv"><h2 data-t="rH">One app, two views</h2><p data-t="rP">The owner sees the whole business. Employees see only what they need for their work.</p></div>
+      <div class="seg rv" role="group" aria-label="View"><span class="knob" id="knob"></span><button aria-pressed="true" data-v="owner" data-t="vOwner">Owner</button><button aria-pressed="false" data-v="emp" data-t="vEmp">Employee</button></div>
+      <ul class="views" id="views">
+        <li data-who="both"><span>📦</span><div data-t="v1">Stock In and Out, holds and broken items</div></li>
+        <li data-who="both"><span>📞</span><div data-t="v2">Customer enquiries and follow-ups</div></li>
+        <li data-who="both"><span>📍</span><div data-t="v3">Attendance In, lunch and Attendance Out</div></li>
+        <li data-who="owner"><span>💰</span><div data-t="v4">Salaries, payslips and advance salary</div></li>
+        <li data-who="owner"><span>📊</span><div data-t="v5">Day report, slow stock and reorder list</div></li>
+        <li data-who="owner"><span>👥</span><div data-t="v6">Add or remove employees, shifts and lunch times</div></li>
+        <li data-who="emp"><span>✅</span><div data-t="v7">My tasks, my leads and my leave</div></li>
+        <li data-who="owner"><span>🎨</span><div data-t="v8">Marketing studio and customer links</div></li>
+      </ul>
     </div>
   </section>
 
-  <section class="block close">
+  <!-- 8. getting started (a real sequence) -->
+  <section class="block light">
     <div class="wrap">
-      <h2 data-t="closeH">Run your business from here.</h2>
-      <p data-t="closeP">Owners sign in to manage everything. Employees join with the company code and see only their own work.</p>
-      <div class="hero-actions">
-        <a class="btn btn-brass go-app" href="index.html?app" data-t="owner">Owner login</a>
-        <a class="btn btn-line go-app" href="index.html?app" data-t="emp">Employee login</a>
+      <div class="head rv"><h2 data-t="gH">Start in three steps</h2></div>
+      <div class="steps">
+        <div class="step rv"><div class="n">1</div><h3 data-t="g1">Create your company</h3><p data-t="g1p">Sign in with Google, name your business and set a join code.</p></div>
+        <div class="step rv"><div class="n">2</div><h3 data-t="g2">Add your stock</h3><p data-t="g2p">From Excel, a photo of a bill, or a PDF. Or type it in.</p></div>
+        <div class="step rv"><div class="n">3</div><h3 data-t="g3">Bring your team</h3><p data-t="g3p">Employees join with the code and start marking attendance the same day.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. questions -->
+  <section class="block" id="faq">
+    <div class="wrap">
+      <div class="head rv"><h2 data-t="qH">Questions</h2></div>
+      <div class="faq rv">
+        <details><summary data-t="q1">Does it work on a phone?</summary><p data-t="a1">Yes. It opens in the phone's browser, so employees use their own phones and nothing needs installing.</p></details>
+        <details><summary data-t="q2">Can employees see salaries?</summary><p data-t="a2">No. Salaries, payslips and advance salary are visible only to the owner. The database itself blocks employees from reading them.</p></details>
+        <details><summary data-t="q3">Which PDFs can it read?</summary><p data-t="a3">PDFs made by billing software (bills, challans, price lists, stock lists) are read straight away. Scanned PDFs and photos are read by the AI reader once the developer turns it on.</p></details>
+        <details><summary data-t="q4">How does attendance know where someone is?</summary><p data-t="a4">The phone's location is checked against your workplace when they press Attendance In. Outside the set distance, it is refused.</p></details>
+        <details><summary data-t="q5">Can I use it in Hindi or Marathi?</summary><p data-t="a5">Yes. Each person picks English, हिंदी or मराठी, and can switch any time.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" style="padding-top:0">
+    <div class="wrap">
+      <div class="final rv">
+        <h2 data-t="closeH">Run your business from here.</h2>
+        <p data-t="closeP">Owners sign in to manage everything. Employees join with the company code and see only their own work.</p>
+        <div class="cta">
+          <a class="btn btn-hot go-app" href="index.html?app" data-t="owner">Owner login</a>
+          <a class="btn btn-glass go-app" href="index.html?app" data-t="emp">Employee login</a>
+        </div>
       </div>
       <footer><span data-t="made">Made in Jalna, India.</span><span>Pro Inventory</span></footer>
     </div>
@@ -347,142 +612,259 @@ footer { padding: 28px 0 40px; border-top: 1px solid var(--line); color: #9fb0a7
 <script>
 /* ---------- words in three languages ---------- */
 const T = {
+  nFeatures: ["Features", "फ़ीचर", "वैशिष्ट्ये"], nPdf: ["PDF upload", "PDF अपलोड", "PDF अपलोड"], nTry: ["Try it", "आज़माएं", "वापरून पाहा"], nFaq: ["Questions", "सवाल", "प्रश्न"],
   login: ["Log in", "लॉग इन", "लॉग इन"],
-  h1: ["Your whole business. One live screen.", "आपका पूरा बिज़नेस। एक लाइव स्क्रीन।", "तुमचा संपूर्ण व्यवसाय. एक थेट स्क्रीन."],
-  sub: ["Stock, billing, customers, staff attendance, payroll and marketing, in one app that owners and employees share. In English, हिंदी and मराठी.", "स्टॉक, बिलिंग, ग्राहक, स्टाफ़ की हाज़िरी, वेतन और मार्केटिंग, एक ही ऐप में जिसे मालिक और कर्मचारी साथ इस्तेमाल करते हैं। English, हिंदी और मराठी में।", "स्टॉक, बिलिंग, ग्राहक, कर्मचाऱ्यांची हजेरी, पगार आणि मार्केटिंग, एकाच ॲपमध्ये जे मालक आणि कर्मचारी एकत्र वापरतात. English, हिंदी आणि मराठीत."],
-  owner: ["Owner login", "मालिक लॉग इन", "मालक लॉग इन"],
-  emp: ["Employee login", "कर्मचारी लॉग इन", "कर्मचारी लॉग इन"],
-  hint: ["Move across the grid, click to send a ripple, scroll to see it add up.", "ग्रिड पर माउस घुमाएं, क्लिक करें, और स्क्रॉल करके देखें सब कैसे जुड़ता है।", "ग्रिडवर माउस फिरवा, क्लिक करा, आणि स्क्रोल करून सर्व कसे जुळते ते पाहा."],
-  s1: ["Stock", "स्टॉक", "स्टॉक"],
-  s1p: ["Stock In and Out by lot, items held for customers, broken items written off. Type it or read it from a photo.", "लॉट के हिसाब से स्टॉक इन और आउट, ग्राहक के लिए होल्ड, टूटा माल दर्ज। टाइप करें या फोटो से पढ़ें।", "लॉटनुसार स्टॉक इन आणि आउट, ग्राहकासाठी होल्ड, फुटलेला माल नोंद. टाइप करा किंवा फोटोतून वाचा."],
-  s2: ["Customers", "ग्राहक", "ग्राहक"],
-  s2p: ["Every enquiry saved with a follow-up date, and credit tracked until it is paid.", "हर पूछताछ फॉलो-अप की तारीख के साथ सेव, और उधार चुकने तक हिसाब।", "प्रत्येक चौकशी फॉलो-अपच्या तारखेसह सेव्ह, आणि उधारी फिटेपर्यंत हिशोब."],
-  s3: ["Team", "टीम", "टीम"],
-  s3p: ["Attendance from inside the workplace, shifts, lunch breaks, tasks and payroll.", "कार्यस्थल के अंदर से हाज़िरी, शिफ्ट, लंच, काम और वेतन।", "कामाच्या ठिकाणाहून हजेरी, शिफ्ट, जेवणाची सुट्टी, कामे आणि पगार."],
-  s4: ["Sales", "बिक्री", "विक्री"],
-  s4p: ["Bills, a Tally bill read from a photo, and one report of the whole day.", "बिल, फोटो से पढ़ा Tally बिल, और पूरे दिन की एक रिपोर्ट।", "बिले, फोटोतून वाचलेले Tally बिल, आणि संपूर्ण दिवसाचा एक अहवाल."],
+  new: ["New", "नया", "नवीन"], newTxt: ["Upload your stock from a PDF", "PDF से अपना स्टॉक अपलोड करें", "PDF मधून तुमचा स्टॉक अपलोड करा"],
+  h1a: ["Run your", "अपना", "तुमचा"], h1b: ["from one screen.", "एक ही स्क्रीन से चलाएं।", "एकाच स्क्रीनवरून चालवा."],
+  rot: [["business", "shop", "showroom", "store", "godown", "team"], ["बिज़नेस", "दुकान", "शोरूम", "स्टोर", "गोदाम", "टीम"], ["व्यवसाय", "दुकान", "शोरूम", "स्टोअर", "गोदाम", "टीम"]],
+  sub: ["Stock, billing, customers, staff attendance, payroll and marketing, in one app that owners and employees share.", "स्टॉक, बिलिंग, ग्राहक, स्टाफ़ की हाज़िरी, वेतन और मार्केटिंग, एक ही ऐप में जिसे मालिक और कर्मचारी साथ इस्तेमाल करते हैं।", "स्टॉक, बिलिंग, ग्राहक, कर्मचाऱ्यांची हजेरी, पगार आणि मार्केटिंग, एकाच ॲपमध्ये जे मालक आणि कर्मचारी एकत्र वापरतात."],
+  owner: ["Owner login", "मालिक लॉग इन", "मालक लॉग इन"], emp: ["Employee login", "कर्मचारी लॉग इन", "कर्मचारी लॉग इन"],
+  c1: ["English, हिंदी, मराठी", "English, हिंदी, मराठी", "English, हिंदी, मराठी"], c2: ["Works on any phone", "हर फ़ोन पर चलता है", "कोणत्याही फोनवर चालते"], c3: ["Salaries stay with the owner", "वेतन सिर्फ़ मालिक देखता है", "पगार फक्त मालकाला दिसतो"],
+  dashT: ["Today", "आज", "आज"], k1: ["Sales", "बिक्री", "विक्री"], k2: ["Items in stock", "स्टॉक में आइटम", "स्टॉकमधील वस्तू"], k2s: ["6 low", "6 कम", "6 कमी"], k3: ["Staff present", "स्टाफ़ हाज़िर", "हजर कर्मचारी"], k3s: ["1 on lunch", "1 लंच पर", "1 जेवणासाठी"],
+  inStock: ["In stock", "स्टॉक में", "स्टॉकमध्ये"], lowT: ["Low stock", "कम स्टॉक", "कमी स्टॉक"],
+  fStock: ["stock", "स्टॉक", "स्टॉक"], fLunch: ["Lunch alert", "लंच सूचना", "जेवणाची सूचना"], fBill: ["Bill saved", "बिल सेव", "बिल सेव्ह"],
+  demoNote: ["Sample figures for this preview.", "इस झलक के लिए नमूना आंकड़े।", "या झलकसाठी नमुना आकडे."],
+  toast1: ["Lunch break: Ravi|Back by {t}", "लंच ब्रेक: रवि|वापसी {t}", "जेवणाची सुट्टी: रवी|परत {t}"],
+  toast2: ["Stock In: 40 boxes|From a PDF bill", "स्टॉक इन: 40 बॉक्स|PDF बिल से", "स्टॉक इन: 40 बॉक्स|PDF बिलातून"],
+  toast3: ["New enquiry: Patil|Follow-up on Monday", "नई पूछताछ: पाटिल|सोमवार को फॉलो-अप", "नवीन चौकशी: पाटील|सोमवारी फॉलो-अप"],
+  toast4: ["Low stock: LED Bulb 9W|8 left", "कम स्टॉक: LED बल्ब 9W|8 बचे", "कमी स्टॉक: LED बल्ब 9W|8 उरले"],
+  toast5: ["Bill 1182 saved|₹12,744", "बिल 1182 सेव|₹12,744", "बिल 1182 सेव्ह|₹12,744"],
+  st1: ["modules in one app", "मॉड्यूल एक ऐप में", "मॉड्यूल एका ॲपमध्ये"], st2: ["languages", "भाषाएं", "भाषा"], st3: ["ways to add stock: Excel, photo, PDF", "स्टॉक जोड़ने के तरीके: Excel, फोटो, PDF", "स्टॉक जोडण्याचे मार्ग: Excel, फोटो, PDF"], st4: ["paper registers", "कागज़ी रजिस्टर", "कागदी रजिस्टर"],
+  fH: ["Everything your business runs on", "आपके बिज़नेस की हर ज़रूरत", "तुमच्या व्यवसायाची प्रत्येक गरज"],
+  fP: ["Each part talks to the others: a bill lowers the stock, attendance feeds the payroll, an enquiry becomes a sale.", "हर हिस्सा दूसरे से जुड़ा है: बिल से स्टॉक घटता है, हाज़िरी से वेतन बनता है, पूछताछ बिक्री बनती है।", "प्रत्येक भाग एकमेकांशी जोडलेला: बिलाने स्टॉक कमी होतो, हजेरीतून पगार बनतो, चौकशीची विक्री होते."],
+  b1: ["Stock that is always right", "हमेशा सही स्टॉक", "नेहमी अचूक स्टॉक"], b1p: ["Stock In and Out by lot, items held for customers, broken items written off, a low-stock alert before you run out.", "लॉट के हिसाब से स्टॉक इन और आउट, ग्राहक के लिए होल्ड, टूटा माल दर्ज, और माल खत्म होने से पहले अलर्ट।", "लॉटनुसार स्टॉक इन आणि आउट, ग्राहकासाठी होल्ड, फुटलेला माल नोंद, आणि माल संपण्याआधी सूचना."],
+  held: ["On hold", "होल्ड पर", "होल्डवर"],
+  fIn: ["Stock In", "स्टॉक इन", "स्टॉक इन"], fSold: ["Sold", "बिका", "विकले"], fHold: ["Held", "होल्ड", "होल्ड"], fBroken: ["Broken", "टूटा", "फुटले"],
+  b2: ["Bills in seconds", "सेकंडों में बिल", "काही सेकंदांत बिल"], b2p: ["Make a bill, or read a Tally bill from a photo.", "बिल बनाएं, या फोटो से Tally बिल पढ़ें।", "बिल बनवा, किंवा फोटोतून Tally बिल वाचा."], total: ["Total", "कुल", "एकूण"],
+  b3: ["Attendance by location", "लोकेशन से हाज़िरी", "ठिकाणानुसार हजेरी"], b3p: ["Only inside the workplace. Shifts, late marks and lunch.", "सिर्फ़ कार्यस्थल के अंदर। शिफ्ट, देरी और लंच।", "फक्त कामाच्या ठिकाणी. शिफ्ट, उशीर आणि जेवण."],
+  b4: ["Customers and follow-ups", "ग्राहक और फॉलो-अप", "ग्राहक आणि फॉलो-अप"], b4p: ["Every enquiry saved, with a reminder to call back. Credit tracked till paid.", "हर पूछताछ सेव, वापस कॉल करने की याद के साथ। उधार चुकने तक हिसाब।", "प्रत्येक चौकशी सेव्ह, परत फोन करण्याच्या आठवणीसह. उधारी फिटेपर्यंत हिशोब."],
+  bub1: ["Do you have the 9W bulb?", "9W बल्ब है क्या?", "9W बल्ब आहे का?"], bub2: ["Yes, 150 in stock 👍", "हाँ, 150 स्टॉक में 👍", "हो, 150 स्टॉकमध्ये 👍"], bub3: ["Follow-up set for Monday", "सोमवार को फॉलो-अप तय", "सोमवारी फॉलो-अप ठरला"],
+  b5: ["Payroll the owner controls", "वेतन मालिक के हाथ में", "पगार मालकाच्या हातात"], b5p: ["Salary from attendance, overtime and late fines. Employees never see salaries or advances.", "हाज़िरी, ओवरटाइम और देरी से वेतन। कर्मचारी वेतन या एडवांस कभी नहीं देखते।", "हजेरी, ओव्हरटाइम आणि उशिरानुसार पगार. कर्मचाऱ्यांना पगार किंवा उचल कधीच दिसत नाही."],
+  b6: ["Speaks your language", "आपकी भाषा में", "तुमच्या भाषेत"], b6p: ["Every screen in English, हिंदी or मराठी.", "हर स्क्रीन English, हिंदी या मराठी में।", "प्रत्येक स्क्रीन English, हिंदी किंवा मराठीत."],
+  pH: ["Upload your stock from a PDF", "PDF से अपना स्टॉक अपलोड करें", "PDF मधून तुमचा स्टॉक अपलोड करा"],
+  pP: ["Drop a supplier bill, price list or stock list. Pro Inventory reads every line, matches it to your products, and you check it before anything is saved.", "सप्लायर का बिल, रेट लिस्ट या स्टॉक लिस्ट डालें। Pro Inventory हर लाइन पढ़ता है, आपके प्रोडक्ट से मिलाता है, और सेव होने से पहले आप जाँच लेते हैं।", "पुरवठादाराचे बिल, दरपत्रक किंवा स्टॉक यादी टाका. Pro Inventory प्रत्येक ओळ वाचते, तुमच्या उत्पादनांशी जुळवते, आणि सेव्ह होण्याआधी तुम्ही तपासता."],
+  dropP: ["Drop a PDF here, or try it with a sample bill.", "PDF यहाँ डालें, या नमूना बिल से आज़माएं।", "PDF इथे टाका, किंवा नमुना बिलाने वापरून पाहा."],
+  sample: ["Try a sample bill", "नमूना बिल आज़माएं", "नमुना बिल वापरून पाहा"], own: ["Choose my PDF", "मेरी PDF चुनें", "माझी PDF निवडा"],
+  priv: ["Your PDF is read right here in your browser. Nothing is uploaded or saved on this page.", "आपकी PDF यहीं आपके ब्राउज़र में पढ़ी जाती है। इस पेज पर कुछ अपलोड या सेव नहीं होता।", "तुमची PDF इथेच तुमच्या ब्राउझरमध्ये वाचली जाते. या पानावर काहीही अपलोड किंवा सेव्ह होत नाही."],
+  thItem: ["Product", "प्रोडक्ट", "उत्पादन"], thSize: ["Size", "साइज़", "आकार"], thQty: ["Qty", "मात्रा", "नग"], thRate: ["Rate", "रेट", "दर"],
+  pEmpty: ["The products from the PDF appear here.", "PDF के प्रोडक्ट यहाँ दिखेंगे।", "PDF मधील उत्पादने इथे दिसतील."],
+  pScan: ["Scanned PDFs are read by the AI reader inside the app.", "स्कैन की हुई PDF ऐप के अंदर AI रीडर पढ़ता है।", "स्कॅन केलेल्या PDF ॲपमधील AI रीडर वाचतो."],
+  pRead: ["{n} products read from {f}", "{f} से {n} प्रोडक्ट पढ़े गए", "{f} मधून {n} उत्पादने वाचली"],
+  pReading: ["Reading the PDF…", "PDF पढ़ी जा रही है…", "PDF वाचत आहे…"],
+  pNone: ["No product lines were found. This page reads PDFs made by billing software; scanned PDFs need the AI reader in the app.", "कोई प्रोडक्ट लाइन नहीं मिली। यह पेज बिलिंग सॉफ़्टवेयर से बनी PDF पढ़ता है; स्कैन PDF के लिए ऐप का AI रीडर चाहिए।", "उत्पादनांच्या ओळी सापडल्या नाहीत. हे पान बिलिंग सॉफ्टवेअरने बनवलेल्या PDF वाचते; स्कॅन PDF साठी ॲपमधील AI रीडर हवा."],
+  pFail: ["This PDF could not be read here.", "यह PDF यहाँ नहीं पढ़ी जा सकी।", "ही PDF इथे वाचता आली नाही."],
   deskH: ["Try the stock desk", "स्टॉक डेस्क आज़माएं", "स्टॉक डेस्क वापरून पाहा"],
   deskP: ["A demo shelf, nothing is saved. Click a box to hold it for a customer, drag to turn the shelf.", "यह डेमो शेल्फ़ है, कुछ सेव नहीं होता। किसी बॉक्स पर क्लिक करके उसे ग्राहक के लिए होल्ड करें, खींचकर शेल्फ़ घुमाएं।", "हा डेमो शेल्फ आहे, काहीही सेव्ह होत नाही. बॉक्सवर क्लिक करून तो ग्राहकासाठी होल्ड करा, ओढून शेल्फ फिरवा."],
-  avail: ["Available", "उपलब्ध", "उपलब्ध"],
-  onhold: ["On hold", "होल्ड पर", "होल्डवर"],
-  broken: ["Broken", "टूटा", "फुटलेले"],
-  bIn: ["Receive 6 boxes", "6 बॉक्स आए", "6 बॉक्स आले"],
-  bOut: ["Sell 3 boxes", "3 बॉक्स बेचें", "3 बॉक्स विका"],
-  bBrk: ["Mark 1 broken", "1 टूटा दर्ज करें", "1 फुटलेला नोंदवा"],
+  avail: ["Available", "उपलब्ध", "उपलब्ध"], onhold: ["On hold", "होल्ड पर", "होल्डवर"], broken: ["Broken", "टूटा", "फुटलेले"],
+  bIn: ["Receive 6 boxes", "6 बॉक्स आए", "6 बॉक्स आले"], bOut: ["Sell 3 boxes", "3 बॉक्स बेचें", "3 बॉक्स विका"], bBrk: ["Mark 1 broken", "1 टूटा दर्ज करें", "1 फुटलेला नोंदवा"],
   moves: ["Movements", "हलचल", "हालचाली"],
   low: ["Low stock: {n} boxes left. The alert is set at 8.", "कम स्टॉक: {n} बॉक्स बचे। अलर्ट 8 पर है।", "कमी स्टॉक: {n} बॉक्स उरले. सूचना 8 वर आहे."],
   ok: ["Stock is fine: {n} boxes to sell.", "स्टॉक ठीक है: बेचने के लिए {n} बॉक्स।", "स्टॉक ठीक आहे: विकण्यासाठी {n} बॉक्स."],
   none: ["No boxes to sell. Receive stock first.", "बेचने को बॉक्स नहीं। पहले माल मंगाएं।", "विकायला बॉक्स नाहीत. आधी माल मागवा."],
   full: ["This demo shelf holds 24 boxes.", "यह डेमो शेल्फ़ 24 बॉक्स रखता है।", "हा डेमो शेल्फ 24 बॉक्स ठेवतो."],
-  lReceived: ["Received {n} boxes", "{n} बॉक्स आए", "{n} बॉक्स आले"],
-  lSold: ["Sold {n} boxes", "{n} बॉक्स बिके", "{n} बॉक्स विकले"],
-  lBroken: ["1 box marked broken", "1 बॉक्स टूटा दर्ज", "1 बॉक्स फुटलेला नोंदवला"],
-  lHeld: ["1 box held for a customer", "1 बॉक्स ग्राहक के लिए होल्ड", "1 बॉक्स ग्राहकासाठी होल्ड"],
-  lFree: ["Hold released on 1 box", "1 बॉक्स का होल्ड हटा", "1 बॉक्सचा होल्ड काढला"],
+  lReceived: ["Received {n} boxes", "{n} बॉक्स आए", "{n} बॉक्स आले"], lSold: ["Sold {n} boxes", "{n} बॉक्स बिके", "{n} बॉक्स विकले"], lBroken: ["1 box marked broken", "1 बॉक्स टूटा दर्ज", "1 बॉक्स फुटलेला नोंदवला"],
+  lHeld: ["1 box held for a customer", "1 बॉक्स ग्राहक के लिए होल्ड", "1 बॉक्स ग्राहकासाठी होल्ड"], lFree: ["Hold released on 1 box", "1 बॉक्स का होल्ड हटा", "1 बॉक्सचा होल्ड काढला"],
   staffH: ["Your team's day, without the register", "आपकी टीम का दिन, रजिस्टर के बिना", "तुमच्या टीमचा दिवस, रजिस्टरशिवाय"],
   staffP: ["Attendance works only inside the workplace. Drag the pin out of the circle and back.", "हाज़िरी सिर्फ़ कार्यस्थल के अंदर लगती है। पिन को घेरे से बाहर और वापस खींचकर देखें।", "हजेरी फक्त कामाच्या ठिकाणीच लागते. पिन वर्तुळाबाहेर आणि परत ओढून पाहा."],
   shop: ["Workplace", "कार्यस्थल", "कामाचे ठिकाण"],
   inside: ["{m} m from the workplace. Attendance In is allowed.", "कार्यस्थल से {m} मी. हाज़िरी इन लग सकती है।", "कामाच्या ठिकाणापासून {m} मी. हजेरी इन लावता येईल."],
   outside: ["{m} m away. Come inside the workplace to mark attendance.", "{m} मी दूर। हाज़िरी के लिए कार्यस्थल के अंदर आएं।", "{m} मी दूर. हजेरीसाठी कामाच्या ठिकाणी या."],
-  att: ["Attendance In", "हाज़िरी इन", "हजेरी इन"],
-  attDone: ["Attendance In: {t}", "हाज़िरी इन: {t}", "हजेरी इन: {t}"],
-  lunch: ["Lunch time", "लंच टाइम", "जेवणाची वेळ"],
-  lunchOn: ["On lunch till {t}", "{t} तक लंच पर", "{t} पर्यंत जेवणासाठी"],
-  lunchOver: ["Lunch is over", "लंच खत्म", "जेवण संपले"],
+  att: ["Attendance In", "हाज़िरी इन", "हजेरी इन"], attDone: ["Attendance In: {t}", "हाज़िरी इन: {t}", "हजेरी इन: {t}"],
+  lunch: ["Lunch time", "लंच टाइम", "जेवणाची वेळ"], lunchOn: ["On lunch till {t}", "{t} तक लंच पर", "{t} पर्यंत जेवणासाठी"], lunchOver: ["Lunch is over", "लंच खत्म", "जेवण संपले"],
   lunchNote: ["One hour, shown here in 60 seconds.", "एक घंटा, यहाँ 60 सेकंड में दिखाया गया।", "एक तास, येथे 60 सेकंदांत दाखवला."],
-  ownerPhone: ["Owner's phone", "मालिक का फ़ोन", "मालकाचा फोन"],
-  noNotes: ["Notifications for the owner appear here.", "मालिक की सूचनाएं यहाँ दिखेंगी।", "मालकासाठीच्या सूचना येथे दिसतील."],
-  nAtt: ["Attendance In: Ravi", "हाज़िरी इन: रवि", "हजेरी इन: रवी"],
-  nAttS: ["{t} · inside the workplace", "{t} · कार्यस्थल के अंदर", "{t} · कामाच्या ठिकाणी"],
-  nLunch: ["Lunch break: Ravi", "लंच ब्रेक: रवि", "जेवणाची सुट्टी: रवी"],
-  nLunchS: ["Started {a} · back by {b}", "शुरू {a} · वापसी {b}", "सुरू {a} · परत {b}"],
-  nBack: ["Ravi's lunch hour is over", "रवि का लंच का समय खत्म", "रवीची जेवणाची वेळ संपली"],
-  nBackS: ["{t}", "{t}", "{t}"],
+  ownerPhone: ["Owner's phone", "मालिक का फ़ोन", "मालकाचा फोन"], noNotes: ["Notifications for the owner appear here.", "मालिक की सूचनाएं यहाँ दिखेंगी।", "मालकासाठीच्या सूचना येथे दिसतील."],
+  nAtt: ["Attendance In: Ravi", "हाज़िरी इन: रवि", "हजेरी इन: रवी"], nAttS: ["{t}, inside the workplace", "{t}, कार्यस्थल के अंदर", "{t}, कामाच्या ठिकाणी"],
+  nLunch: ["Lunch break: Ravi", "लंच ब्रेक: रवि", "जेवणाची सुट्टी: रवी"], nLunchS: ["Started {a}, back by {b}", "शुरू {a}, वापसी {b}", "सुरू {a}, परत {b}"],
+  nBack: ["Ravi's lunch hour is over", "रवि का लंच का समय खत्म", "रवीची जेवणाची वेळ संपली"], nBackS: ["{t}", "{t}", "{t}"],
   dayH: ["A working day", "काम का एक दिन", "कामाचा एक दिवस"],
-  d1: ["Attendance In. Late after 10:15.", "हाज़िरी इन। 10:15 के बाद देरी।", "हजेरी इन. 10:15 नंतर उशीर."],
-  d2: ["Customer enquiry saved, follow-up set.", "ग्राहक की पूछताछ सेव, फॉलो-अप तय।", "ग्राहकाची चौकशी सेव्ह, फॉलो-अप ठरला."],
-  d3: ["Lunch for one hour. The owner is told.", "एक घंटे का लंच। मालिक को सूचना।", "एक तासाचे जेवण. मालकाला सूचना."],
-  d4: ["Bill read from a Tally photo.", "Tally फोटो से बिल पढ़ा गया।", "Tally फोटोतून बिल वाचले."],
-  d5: ["Attendance Out and the day report.", "हाज़िरी आउट और दिन की रिपोर्ट।", "हजेरी आउट आणि दिवसाचा अहवाल."],
-  modH: ["Everything else your business runs on", "आपके बिज़नेस की बाकी सारी चीज़ें", "तुमच्या व्यवसायाच्या बाकी सर्व गोष्टी"],
-  modP: ["Tap a card to turn it over.", "कार्ड पर टैप करके उसे पलटें।", "कार्डवर टॅप करून ते उलटा."],
+  d1: ["Attendance In. Late after 10:15.", "हाज़िरी इन। 10:15 के बाद देरी।", "हजेरी इन. 10:15 नंतर उशीर."], d2: ["Customer enquiry saved, follow-up set.", "ग्राहक की पूछताछ सेव, फॉलो-अप तय।", "ग्राहकाची चौकशी सेव्ह, फॉलो-अप ठरला."],
+  d3: ["Lunch for one hour. The owner is told.", "एक घंटे का लंच। मालिक को सूचना।", "एक तासाचे जेवण. मालकाला सूचना."], d4: ["Bill read from a Tally photo.", "Tally फोटो से बिल पढ़ा गया।", "Tally फोटोतून बिल वाचले."], d5: ["Attendance Out and the day report.", "हाज़िरी आउट और दिन की रिपोर्ट।", "हजेरी आउट आणि दिवसाचा अहवाल."],
+  rH: ["One app, two views", "एक ऐप, दो नज़रिए", "एक ॲप, दोन दृश्ये"], rP: ["The owner sees the whole business. Employees see only what they need for their work.", "मालिक पूरा बिज़नेस देखता है। कर्मचारी सिर्फ़ अपने काम की चीज़ें देखते हैं।", "मालक संपूर्ण व्यवसाय पाहतो. कर्मचारी फक्त त्यांच्या कामाच्या गोष्टी पाहतात."],
+  vOwner: ["Owner", "मालिक", "मालक"], vEmp: ["Employee", "कर्मचारी", "कर्मचारी"],
+  v1: ["Stock In and Out, holds and broken items", "स्टॉक इन और आउट, होल्ड और टूटा माल", "स्टॉक इन आणि आउट, होल्ड आणि फुटलेला माल"], v2: ["Customer enquiries and follow-ups", "ग्राहक पूछताछ और फॉलो-अप", "ग्राहक चौकशी आणि फॉलो-अप"],
+  v3: ["Attendance In, lunch and Attendance Out", "हाज़िरी इन, लंच और हाज़िरी आउट", "हजेरी इन, जेवण आणि हजेरी आउट"], v4: ["Salaries, payslips and advance salary", "वेतन, पे-स्लिप और एडवांस", "पगार, पगार पावत्या आणि उचल"],
+  v5: ["Day report, slow stock and reorder list", "दिन की रिपोर्ट, धीमा माल और रीऑर्डर", "दिवसाचा अहवाल, हळू माल आणि पुन्हा ऑर्डर"], v6: ["Add or remove employees, shifts and lunch times", "कर्मचारी जोड़ें या हटाएं, शिफ्ट और लंच का समय", "कर्मचारी जोडा किंवा काढा, शिफ्ट आणि जेवणाची वेळ"],
+  v7: ["My tasks, my leads and my leave", "मेरे काम, मेरी लीड और मेरी छुट्टी", "माझी कामे, माझे लीड आणि माझी रजा"], v8: ["Marketing studio and customer links", "मार्केटिंग स्टूडियो और ग्राहक लिंक", "मार्केटिंग स्टुडिओ आणि ग्राहक लिंक"],
+  gH: ["Start in three steps", "तीन कदम में शुरू करें", "तीन पायऱ्यांत सुरू करा"],
+  g1: ["Create your company", "अपनी कंपनी बनाएं", "तुमची कंपनी तयार करा"], g1p: ["Sign in with Google, name your business and set a join code.", "Google से लॉग इन करें, बिज़नेस का नाम और जॉइन कोड रखें।", "Google ने लॉग इन करा, व्यवसायाचे नाव आणि जॉइन कोड ठेवा."],
+  g2: ["Add your stock", "अपना स्टॉक जोड़ें", "तुमचा स्टॉक जोडा"], g2p: ["From Excel, a photo of a bill, or a PDF. Or type it in.", "Excel, बिल की फोटो या PDF से। या टाइप करें।", "Excel, बिलाचा फोटो किंवा PDF मधून. किंवा टाइप करा."],
+  g3: ["Bring your team", "अपनी टीम जोड़ें", "तुमची टीम जोडा"], g3p: ["Employees join with the code and start marking attendance the same day.", "कर्मचारी कोड से जुड़ते हैं और उसी दिन से हाज़िरी लगाते हैं।", "कर्मचारी कोडने जोडले जातात आणि त्याच दिवसापासून हजेरी लावतात."],
+  qH: ["Questions", "सवाल", "प्रश्न"],
+  q1: ["Does it work on a phone?", "क्या यह फ़ोन पर चलता है?", "हे फोनवर चालते का?"], a1: ["Yes. It opens in the phone's browser, so employees use their own phones and nothing needs installing.", "हाँ। यह फ़ोन के ब्राउज़र में खुलता है, कर्मचारी अपने फ़ोन से चलाते हैं, कुछ इंस्टॉल नहीं करना पड़ता।", "हो. हे फोनच्या ब्राउझरमध्ये उघडते, कर्मचारी स्वतःच्या फोनवर वापरतात, काहीही इन्स्टॉल करावे लागत नाही."],
+  q2: ["Can employees see salaries?", "क्या कर्मचारी वेतन देख सकते हैं?", "कर्मचाऱ्यांना पगार दिसतो का?"], a2: ["No. Salaries, payslips and advance salary are visible only to the owner. The database itself blocks employees from reading them.", "नहीं। वेतन, पे-स्लिप और एडवांस सिर्फ़ मालिक देख सकता है। डेटाबेस खुद कर्मचारियों को रोकता है।", "नाही. पगार, पगार पावत्या आणि उचल फक्त मालकाला दिसते. डेटाबेसच कर्मचाऱ्यांना अडवतो."],
+  q3: ["Which PDFs can it read?", "कौन-सी PDF पढ़ सकता है?", "कोणत्या PDF वाचू शकते?"], a3: ["PDFs made by billing software (bills, challans, price lists, stock lists) are read straight away. Scanned PDFs and photos are read by the AI reader once the developer turns it on.", "बिलिंग सॉफ़्टवेयर से बनी PDF (बिल, चालान, रेट लिस्ट, स्टॉक लिस्ट) तुरंत पढ़ी जाती हैं। स्कैन PDF और फोटो AI रीडर पढ़ता है, जब डेवलपर उसे चालू करे।", "बिलिंग सॉफ्टवेअरने बनवलेल्या PDF (बिल, चलन, दरपत्रक, स्टॉक यादी) लगेच वाचल्या जातात. स्कॅन PDF आणि फोटो AI रीडर वाचतो, डेव्हलपरने तो सुरू केल्यावर."],
+  q4: ["How does attendance know where someone is?", "हाज़िरी को कैसे पता चलता है कि कोई कहाँ है?", "हजेरीला कोण कुठे आहे हे कसे कळते?"], a4: ["The phone's location is checked against your workplace when they press Attendance In. Outside the set distance, it is refused.", "हाज़िरी इन दबाने पर फ़ोन की लोकेशन आपके कार्यस्थल से मिलाई जाती है। तय दूरी से बाहर हो तो हाज़िरी नहीं लगती।", "हजेरी इन दाबल्यावर फोनचे ठिकाण तुमच्या कामाच्या ठिकाणाशी जुळवले जाते. ठरलेल्या अंतराबाहेर असल्यास हजेरी लागत नाही."],
+  q5: ["Can I use it in Hindi or Marathi?", "क्या मैं इसे हिंदी या मराठी में चला सकता हूँ?", "मी हे हिंदी किंवा मराठीत वापरू शकतो का?"], a5: ["Yes. Each person picks English, हिंदी or मराठी, and can switch any time.", "हाँ। हर व्यक्ति English, हिंदी या मराठी चुन सकता है और कभी भी बदल सकता है।", "हो. प्रत्येक जण English, हिंदी किंवा मराठी निवडू शकतो आणि केव्हाही बदलू शकतो."],
   closeH: ["Run your business from here.", "अपना बिज़नेस यहीं से चलाएं।", "तुमचा व्यवसाय इथूनच चालवा."],
   closeP: ["Owners sign in to manage everything. Employees join with the company code and see only their own work.", "मालिक लॉग इन करके सब संभालते हैं। कर्मचारी कंपनी कोड से जुड़ते हैं और सिर्फ़ अपना काम देखते हैं।", "मालक लॉग इन करून सर्व सांभाळतात. कर्मचारी कंपनी कोडने जोडले जातात आणि फक्त स्वतःचे काम पाहतात."],
   made: ["Made in Jalna, India.", "जालना, भारत में बना।", "जालना, भारतात बनवले."]
 };
-/* the module wall: [icon path, colour, name, what it does] in three languages */
-const MODS = [
-  ["M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8 M12 17.5v-11", "#EEF1EC",
-    ["Billing", "बिलिंग", "बिलिंग"], ["Quick bills, or a Tally bill read straight from a photo.", "तुरंत बिल, या Tally बिल सीधे फोटो से।", "झटपट बिल, किंवा Tally बिल थेट फोटोतून."]],
-  ["M3 7V5a2 2 0 0 1 2-2h2 M17 3h2a2 2 0 0 1 2 2v2 M21 17v2a2 2 0 0 1-2 2h-2 M7 21H5a2 2 0 0 1-2-2v-2 M8 12h8 M12 8v8", "#d8ddd4",
-    ["Stock from a photo", "फोटो से स्टॉक", "फोटोतून स्टॉक"], ["Photograph a list or a bill. The items fill in for you to check.", "सूची या बिल की फोटो लें। आइटम अपने आप भर जाते हैं, आप जाँच लें।", "यादी किंवा बिलाचा फोटो काढा. वस्तू आपोआप भरल्या जातात, तुम्ही तपासा."]],
-  ["M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z M12 7v6 M9 10h6", "#C9A227",
-    ["Enquiries", "पूछताछ", "चौकशी"], ["Every customer enquiry saved with what they wanted, and a reminder to follow up.", "हर ग्राहक की पूछताछ उसकी ज़रूरत के साथ सेव, और फॉलो-अप की याद।", "प्रत्येक ग्राहकाची चौकशी त्याच्या गरजेसह सेव्ह, आणि फॉलो-अपची आठवण."]],
-  ["M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1 M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4", "#b9c4bd",
-    ["Credit book", "उधार खाता", "उधारी खाते"], ["Who owes what and since when. Send the balance on WhatsApp.", "किसका कितना बाकी और कब से। बाकी रकम WhatsApp पर भेजें।", "कोणाचे किती बाकी आणि केव्हापासून. बाकी रक्कम WhatsApp वर पाठवा."]],
-  ["M6 3h12 M6 8h12 m-12 5 8.5 8 M6 13h3 M9 13c6.667 0 6.667-10 0-10", "#EEF1EC",
-    ["Payroll", "वेतन", "पगार"], ["Salary from attendance, overtime and late fines. Advance salary only the owner sees.", "हाज़िरी, ओवरटाइम और देरी से वेतन। एडवांस सिर्फ़ मालिक देखता है।", "हजेरी, ओव्हरटाइम आणि उशिरानुसार पगार. उचल फक्त मालकाला दिसते."]],
-  ["M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z M12 6v6l4 2", "#d8ddd4",
-    ["Shifts and lunch", "शिफ्ट और लंच", "शिफ्ट आणि जेवण"], ["A different shift and lunch time for each employee.", "हर कर्मचारी की अलग शिफ्ट और लंच का समय।", "प्रत्येक कर्मचाऱ्याची वेगळी शिफ्ट आणि जेवणाची वेळ."]],
-  ["M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z M14 2v4a2 2 0 0 0 2 2h4 M16 13H8 M16 17H8", "#b9c4bd",
-    ["Day report", "दिन की रिपोर्ट", "दिवसाचा अहवाल"], ["Sales, stock moves, attendance and enquiries of the day on one page.", "दिन की बिक्री, स्टॉक, हाज़िरी और पूछताछ एक पेज पर।", "दिवसाची विक्री, स्टॉक, हजेरी आणि चौकशी एका पानावर."]],
-  ["M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14 M17 13l5 5m-5 0 5-5", "#C9A227",
-    ["Slow stock and reorder", "धीमा माल और रीऑर्डर", "हळू माल आणि पुन्हा ऑर्डर"], ["See what has not moved for months, and what to reorder from each supplier.", "महीनों से न बिका माल देखें, और हर सप्लायर से क्या मंगाना है।", "महिनोंमहिने न हललेला माल पाहा, आणि प्रत्येक पुरवठादाराकडून काय मागवायचे."]],
-  ["m3 11 18-5v12L3 14v-3z M11.6 16.8a3 3 0 1 1-5.8-1.6", "#EEF1EC",
-    ["Marketing studio", "मार्केटिंग स्टूडियो", "मार्केटिंग स्टुडिओ"], ["Posters for Instagram and WhatsApp, made from your own products.", "अपने ही प्रोडक्ट से Instagram और WhatsApp के पोस्टर।", "स्वतःच्या उत्पादनांपासून Instagram आणि WhatsApp पोस्टर."]],
-  ["M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0 M12 7a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "#d8ddd4",
-    ["Customer links", "ग्राहक लिंक", "ग्राहक लिंक"], ["Instagram, Facebook, map and visiting card in one message.", "Instagram, Facebook, मैप और विज़िटिंग कार्ड एक ही संदेश में।", "Instagram, Facebook, नकाशा आणि व्हिजिटिंग कार्ड एकाच संदेशात."]],
-  ["m5 8 6 6 m-7 0 6-6 2-3 M2 5h12 M7 2h1 m15 20-5-10-5 10 M14 18h6", "#b9c4bd",
-    ["Three languages", "तीन भाषाएं", "तीन भाषा"], ["English, हिंदी and मराठी. Switch any time.", "English, हिंदी और मराठी। कभी भी बदलें।", "English, हिंदी आणि मराठी. केव्हाही बदला."]],
-  ["M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z m-11-1 2 2 4-4", "#EEF1EC",
-    ["Owner and staff", "मालिक और स्टाफ़", "मालक आणि कर्मचारी"], ["Owners see everything. Employees see only their own work, never salaries.", "मालिक सब देखता है। कर्मचारी सिर्फ़ अपना काम, वेतन कभी नहीं।", "मालक सर्व पाहतो. कर्मचारी फक्त स्वतःचे काम, पगार कधीच नाही."]]
-];
+const MODS = [["📦 Stock In / Out", "📦 स्टॉक इन / आउट", "📦 स्टॉक इन / आउट"], ["🧾 Billing", "🧾 बिलिंग", "🧾 बिलिंग"], ["📄 Stock from PDF", "📄 PDF से स्टॉक", "📄 PDF मधून स्टॉक"], ["📷 Stock from a photo", "📷 फोटो से स्टॉक", "📷 फोटोतून स्टॉक"],
+  ["📞 Enquiries", "📞 पूछताछ", "📞 चौकशी"], ["💳 Credit book", "💳 उधार खाता", "💳 उधारी खाते"], ["📍 Attendance", "📍 हाज़िरी", "📍 हजेरी"], ["🍱 Lunch alerts", "🍱 लंच सूचना", "🍱 जेवणाची सूचना"],
+  ["⏰ Shifts", "⏰ शिफ्ट", "⏰ शिफ्ट"], ["💰 Payroll", "💰 वेतन", "💰 पगार"], ["💵 Advance salary", "💵 एडवांस", "💵 उचल"], ["📊 Day report", "📊 दिन की रिपोर्ट", "📊 दिवसाचा अहवाल"],
+  ["🐢 Slow stock", "🐢 धीमा माल", "🐢 हळू माल"], ["🔁 Reorder list", "🔁 रीऑर्डर सूची", "🔁 पुन्हा ऑर्डर यादी"], ["🎨 Marketing studio", "🎨 मार्केटिंग स्टूडियो", "🎨 मार्केटिंग स्टुडिओ"], ["🔗 Customer links", "🔗 ग्राहक लिंक", "🔗 ग्राहक लिंक"],
+  ["✅ Tasks", "✅ काम", "✅ कामे"], ["🏖 Leave", "🏖 छुट्टी", "🏖 रजा"], ["🌗 Themes", "🌗 थीम", "🌗 थीम"], ["🌐 3 languages", "🌐 3 भाषाएं", "🌐 3 भाषा"]];
 let LANG = 0;
 try { LANG = Math.max(0, ["en", "hi", "mr"].indexOf(localStorage.getItem("pi_lang") || "en")); } catch (e) {}
-const t = (k, v) => { const row = T[k] || [k]; let s = row[LANG] || row[0]; for (const x in v || {}) s = s.replace("{" + x + "}", v[x]); return s; };
+const t = (k, v) => { const row = T[k] || [k]; let s = row[LANG] || row[0]; if (typeof s !== "string") return s; for (const x in v || {}) s = s.replace("{" + x + "}", v[x]); return s; };
 window.t = t;
 function setLang(i) {
   LANG = i;
   document.documentElement.lang = ["en", "hi", "mr"][i];
-  document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
+  document.querySelectorAll("[data-t]").forEach((el) => { const v = t(el.dataset.t); if (typeof v === "string") el.textContent = v; });
   document.querySelectorAll(".langs button").forEach((b, j) => b.setAttribute("aria-pressed", String(j === i)));
-  buildWall(); window.dispatchEvent(new Event("pi-lang"));
+  const half = MODS.length / 2, pill = (m) => `<span>${m[LANG]}</span>`;
+  ["trk1", "trk2"].forEach((id, k) => { const part = MODS.slice(k * half, (k + 1) * half).map(pill).join(""); document.getElementById(id).innerHTML = part + part; });
+  window.dispatchEvent(new Event("pi-lang"));
   try { localStorage.setItem("pi_lang", ["en", "hi", "mr"][i]); } catch (e) {}
 }
 document.querySelectorAll(".langs button").forEach((b, i) => b.addEventListener("click", () => setLang(i)));
-
-/* the module wall */
-function buildWall() {
-  const wall = document.getElementById("wall"), open = [...wall.querySelectorAll(".tile.flip")].map((x) => x.dataset.i);
-  wall.innerHTML = MODS.map((m, i) => `<button class="tile${open.includes(String(i)) ? " flip" : ""}" data-i="${i}" style="--c:${m[1]}" aria-pressed="${open.includes(String(i))}">
-    <span class="in"><span class="face front"><svg viewBox="0 0 24 24" fill="none" stroke="#0F3D2E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${m[0]}"/></svg><h3>${m[2][LANG]}</h3></span>
-    <span class="face back"><h3>${m[2][LANG]}</h3><span>${m[3][LANG]}</span></span></span></button>`).join("");
-}
-document.getElementById("wall").addEventListener("click", (e) => {
-  const tl = e.target.closest(".tile"); if (!tl) return;
-  tl.classList.toggle("flip"); tl.setAttribute("aria-pressed", tl.classList.contains("flip"));
-});
-
-/* entering the app: remember it, so next time the app opens straight away */
 document.querySelectorAll(".go-app").forEach((a) => a.addEventListener("click", () => { try { localStorage.setItem("pi_skip_landing", "1"); } catch (e) {} }));
-
-/* nav background after the hero, pointer glow */
-const nav = document.getElementById("nav"), glow = document.getElementById("glow");
-addEventListener("scroll", () => nav.classList.toggle("solid", scrollY > innerHeight * 3.2), { passive: true });
-addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; glow.style.opacity = 1; glow.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; }, { passive: true });
 setLang(LANG);
 </script>
 
 <script type="module">
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { pdfItems } from "./pdfstock.js";
 
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const ease = (x) => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 const lerp = (a, b, k) => a + (b - a) * k;
 const tm = (d) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: true });
-const tt = (k, v) => window.t ? window.t(k, v) : k;
+const tt = (k, v) => window.t(k, v);
+const $ = (id) => document.getElementById(id);
+const inr = (n) => n.toLocaleString("en-IN");
+
+/* ---------- page chrome: progress bar, solid nav, reveal, count-up ---------- */
+addEventListener("scroll", () => {
+  const h = document.documentElement.scrollHeight - innerHeight;
+  $("progress").style.width = (scrollY / h) * 100 + "%";
+  $("nav").classList.toggle("solid", scrollY > 30);
+}, { passive: true });
+function countUp(el) {
+  const to = +el.dataset.count, suf = el.dataset.suffix || "", t0 = performance.now(), dur = REDUCED ? 1 : 1400;
+  (function step(n) { const k = clamp((n - t0) / dur), v = Math.round(to * ease(k)); el.textContent = inr(v) + (k >= 1 ? suf : ""); if (k < 1) requestAnimationFrame(step); })(t0);
+}
+const io = new IntersectionObserver((es) => es.forEach((e) => {
+  if (!e.isIntersecting) return;
+  e.target.classList.add("seen");
+  e.target.querySelectorAll("[data-count]").forEach(countUp);
+  e.target.querySelectorAll(".bar i").forEach((b) => (b.style.width = b.dataset.w + "%"));
+  io.unobserve(e.target);
+}), { threshold: .2 });
+document.querySelectorAll(".rv, .dash").forEach((el) => io.observe(el));
+
+/* ---------- hero: rotating word ---------- */
+(function rotate() {
+  const box = $("rot"); let i = 0;
+  const words = () => tt("rot");
+  const set = (w) => { box.innerHTML = `<span>${w}</span>`; box.style.width = "auto"; };
+  set(words()[0]);
+  addEventListener("pi-lang", () => set(words()[i % words().length]));
+  if (REDUCED) return;
+  setInterval(() => {
+    const old = box.querySelector("span"); i++;
+    const nw = document.createElement("span"); nw.textContent = words()[i % words().length]; nw.className = "in";
+    nw.style.position = "absolute"; nw.style.left = "0"; nw.style.top = "0";
+    box.appendChild(nw);
+    box.style.width = Math.max(old.offsetWidth, nw.offsetWidth) + "px";
+    requestAnimationFrame(() => { old.classList.add("out"); nw.classList.remove("in"); });
+    setTimeout(() => { old.remove(); nw.style.position = ""; box.style.width = nw.offsetWidth + "px"; }, 650);
+  }, 2400);
+})();
+
+/* ---------- hero: the dashboard tilts with the pointer, its chart and toasts are alive ---------- */
+(function dash() {
+  const stage = $("stage"), dash = $("dash"), chart = $("chart"), toasts = $("toasts");
+  for (let i = 0; i < 14; i++) chart.appendChild(document.createElement("div"));
+  const bars = [...chart.children];
+  const grow = () => bars.forEach((b, i) => (b.style.height = 22 + Math.round(70 * Math.abs(Math.sin(i * .7 + Date.now() / 3000)) * (0.6 + Math.random() * .4)) + "%"));
+  setTimeout(grow, 300); if (!REDUCED) setInterval(grow, 2600);
+  if (!REDUCED && matchMedia("(min-width: 981px)").matches) {
+    stage.addEventListener("pointermove", (e) => { const r = stage.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; dash.style.transform = `rotateY(${-12 + x * 16}deg) rotateX(${8 - y * 12}deg)`; });
+    stage.addEventListener("pointerleave", () => (dash.style.transform = ""));
+  }
+  const ICON = ["🍱", "📦", "📞", "⚠️", "🧾"]; let k = 0;
+  function show() {
+    const [a, b] = tt("toast" + (k % 5 + 1), { t: tm(new Date(Date.now() + 3600000)) }).split("|");
+    toasts.innerHTML = `<div class="t"><span>${ICON[k % 5]}</span><b>${a}</b><small>${b}</small></div>`; k++;
+  }
+  show(); if (!REDUCED) setInterval(show, 3200);
+  addEventListener("pi-lang", () => { k = Math.max(0, k - 1); show(); });
+})();
+
+/* ---------- bento: spotlight follows the pointer; the language word changes ---------- */
+document.querySelectorAll(".card").forEach((c) => c.addEventListener("pointermove", (e) => { const r = c.getBoundingClientRect(); c.style.setProperty("--mx", e.clientX - r.left + "px"); c.style.setProperty("--my", e.clientY - r.top + "px"); }));
+(function word() {
+  const el = $("word"), W = ["Stock", "स्टॉक", "साठा", "Bill", "बिल", "पावती", "Staff", "स्टाफ़", "कर्मचारी"]; let i = 0;
+  if (REDUCED) return;
+  setInterval(() => { el.style.opacity = 0; setTimeout(() => { el.textContent = W[++i % W.length]; el.style.opacity = 1; }, 350); }, 1600);
+})();
+
+/* ---------- big stock card: a live list of stock movements ---------- */
+(function feed() {
+  const el = $("feed");
+  const ROWS = [["+40", "in", "fIn", "Ceiling Fan 1200mm"], ["−3", "out", "fSold", "LED Bulb 9W"], ["2", "hold", "fHold", "Switch Board · Patil"], ["+150", "in", "fIn", "LED Bulb 9W"], ["−1", "out", "fBroken", "Wash Basin Oval"], ["−12", "out", "fSold", "CPVC Pipe 1 inch"]];
+  let i = 0;
+  function add() {
+    const r = ROWS[i++ % ROWS.length], li = document.createElement("li");
+    li.dataset.k = r[2];
+    li.innerHTML = `<b class="${r[1]}">${r[0]}</b><span>${tt(r[2])}: ${r[3]}</span><time>${tm(new Date())}</time>`;
+    el.prepend(li); while (el.children.length > 4) el.lastChild.remove();
+  }
+  for (let k = 0; k < 4; k++) add();
+  if (!REDUCED) setInterval(add, 2400);
+  addEventListener("pi-lang", () => [...el.children].forEach((li) => { const sp = li.querySelector("span"); sp.textContent = tt(li.dataset.k) + ":" + sp.textContent.split(":").slice(1).join(":"); }));
+})();
+
+/* ---------- owner / employee switch ---------- */
+(function roles() {
+  const btns = [...document.querySelectorAll(".seg button")], knob = $("knob"), items = [...document.querySelectorAll("#views li")];
+  function pick(v) {
+    btns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+    const on = btns.find((b) => b.dataset.v === v); knob.style.left = on.offsetLeft + "px"; knob.style.width = on.offsetWidth + "px";
+    items.forEach((li) => li.classList.toggle("off", !(li.dataset.who === "both" || li.dataset.who === v)));
+  }
+  const cur = () => btns.find((b) => b.getAttribute("aria-pressed") === "true").dataset.v;
+  btns.forEach((b) => b.addEventListener("click", () => pick(b.dataset.v)));
+  addEventListener("pi-lang", () => pick(cur()));
+  addEventListener("resize", () => pick(cur()));
+  requestAnimationFrame(() => pick("owner"));
+})();
+
+/* ---------- 📄 PDF demo: the same reader the app uses, running in this browser ---------- */
+(function pdfDemo() {
+  const drop = $("drop"), body = $("pBody"), count = $("pCount");
+  const SAMPLE = [{ name: "Ceiling Fan Brown", size: "1200mm", qty: 12, price: 1850 }, { name: "LED Bulb", size: "9W", qty: 150, price: 65 }, { name: "CPVC Pipe", size: "1 inch", qty: 60, price: 145 }, { name: "Switch Board 6 module", size: "", qty: 30, price: 220 }, { name: "Wash Basin Oval White", size: "", qty: 8, price: 1250 }];
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  let last = null;
+  function show(items, file) {
+    last = { items, file };
+    body.innerHTML = "";
+    if (!items.length) { body.innerHTML = `<tr class="empty"><td colspan="4">${tt("pNone")}</td></tr>`; count.textContent = ""; return; }
+    items.slice(0, 40).forEach((r, i) => setTimeout(() => {
+      const tr = document.createElement("tr"); tr.className = "new";
+      tr.innerHTML = `<td>${esc(r.name)}</td><td>${esc(r.size || "-")}</td><td>${r.qty || "-"}</td><td>${r.price ? "₹" + inr(r.price) : "-"}</td>`;
+      body.appendChild(tr);
+    }, REDUCED ? 0 : i * 180));
+    count.textContent = tt("pRead", { n: items.length, f: file });
+  }
+  async function read(file) {
+    drop.classList.add("reading"); count.textContent = tt("pReading");
+    body.innerHTML = `<tr class="empty"><td colspan="4">${tt("pReading")}</td></tr>`;
+    try { const r = await pdfItems(file); await new Promise((ok) => setTimeout(ok, REDUCED ? 0 : 900)); show(r.items, file.name); }
+    catch (e) { body.innerHTML = `<tr class="empty"><td colspan="4">${tt("pFail")} ${esc(e.message)}</td></tr>`; count.textContent = ""; }
+    finally { drop.classList.remove("reading"); }
+  }
+  $("pdfSample").onclick = () => { drop.classList.add("reading"); count.textContent = tt("pReading"); body.innerHTML = ""; setTimeout(() => { drop.classList.remove("reading"); show(SAMPLE, "sample-bill.pdf"); }, REDUCED ? 0 : 1300); };
+  $("pdfOwn").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) read(f); };
+  ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => { const f = e.dataTransfer.files[0]; if (f && /pdf/i.test(f.type + f.name)) read(f); });
+  addEventListener("pi-lang", () => { if (last) show(last.items, last.file); });
+})();
 
 function makeRenderer(canvas, alpha) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha });
@@ -494,143 +876,11 @@ function makeRenderer(canvas, alpha) {
   r.shadowMap.type = THREE.PCFSoftShadowMap;
   return r;
 }
-// draw only while the canvas is on screen
 function whenVisible(el, cb) { new IntersectionObserver((es) => es.forEach((e) => cb(e.isIntersecting)), { rootMargin: "100px" }).observe(el); }
-
-/* ================= HERO: the business grid ================= */
-(function hero() {
-  const canvas = document.getElementById("floor"), heroEl = document.getElementById("hero");
-  let renderer;
-  try { renderer = makeRenderer(canvas, false); } catch (e) { canvas.insertAdjacentHTML("afterend", '<p class="fallback">3D is not available on this device.</p>'); return; }
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#0F3D2E");
-  scene.fog = new THREE.Fog("#0F3D2E", 16, 34);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
-
-  const sun = new THREE.DirectionalLight("#fff6e0", 2.2);
-  sun.position.set(6, 12, 6); sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12 }); sun.shadow.camera.updateProjectionMatrix();
-  scene.add(sun, new THREE.HemisphereLight("#dfeee6", "#0b2a20", 0.6));
-
-  // the base under the blocks
-  const bed = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: "#0b3125", roughness: 1 }));
-  bed.rotation.x = -Math.PI / 2; bed.position.y = -0.04; bed.receiveShadow = true; scene.add(bed);
-
-  // 16 x 10 blocks; the four colour bands become the four bars of a chart: stock, customers, team, sales
-  const COLS = 16, ROWS = 10, N = COLS * ROWS, GAP = 1.06, TH = 0.1;
-  const geo = new THREE.BoxGeometry(1, TH, 1, 1, 1, 1);
-  const mat = new THREE.MeshPhysicalMaterial({ roughness: 0.22, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 });
-  const tiles = new THREE.InstancedMesh(geo, mat, N);
-  tiles.castShadow = true; tiles.receiveShadow = true;
-  scene.add(tiles);
-  const LOT_COLORS = ["#EEF1EC", "#b9c7d3", "#9aa7a1", "#5aa385"];
-  const BAND = [3, 7, 12, 16]; // bands of 3, 4, 5 and 4 columns -> bars of 30, 40, 50 and 40 blocks
-  const BRASS = new THREE.Color("#C9A227");
-  const T = [];
-  for (let i = 0; i < N; i++) {
-    const c = i % COLS, r = Math.floor(i / COLS);
-    // each band is one part of the business, with a little colour variation
-    const lot = BAND.findIndex((e) => c < e);
-    const base = new THREE.Color(LOT_COLORS[lot]).offsetHSL(0, 0, (Math.random() - .5) * .05);
-    T.push({ fx: (c - (COLS - 1) / 2) * GAP, fz: (r - (ROWS - 1) / 2) * GAP, lot, base, color: base.clone(), delay: Math.random(), spin: (Math.random() - .5) * 0.5 });
-  }
-  // each lot becomes one stack
-  const stackCount = [0, 0, 0, 0];
-  T.forEach((d) => { d.level = stackCount[d.lot]++; });
-  const STACK_X = [-6.6, -3.6, -0.6, 2.4];
-
-  const dummy = new THREE.Object3D(), ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  const mouse = new THREE.Vector2(9, 9), hit = new THREE.Vector3(99, 0, 99), smoothHit = new THREE.Vector3(99, 0, 99);
-  const ripples = [], glowBar = [0, 0, 0, 0];
-  let pointerX = 0, pointerY = 0, progress = 0, visible = true, last = performance.now(), time = 0;
-
-  function resize() {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = camera.aspect < 1.1 ? 62 : 40; camera.updateProjectionMatrix();
-  }
-  addEventListener("resize", resize); resize();
-  addEventListener("pointermove", (e) => {
-    const r = canvas.getBoundingClientRect();
-    if (e.clientY > r.bottom || e.clientY < r.top) return;
-    mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    pointerX = mouse.x; pointerY = mouse.y;
-  }, { passive: true });
-  canvas.parentElement.addEventListener("pointerdown", (e) => {
-    if (e.target.closest("a,button")) return;
-    ray.setFromCamera(mouse, camera); const p = new THREE.Vector3();
-    if (ray.ray.intersectPlane(plane, p)) ripples.push({ x: p.x, z: p.z, t0: time });
-    if (ripples.length > 5) ripples.shift();
-  });
-  // the hero scroll drives the floor -> stacks story
-  const stepsBox = document.getElementById("steps"), scrim = document.getElementById("scrim");
-  const stepsEl = [...document.querySelectorAll("#steps li")], rail = document.getElementById("rail"), copy = document.getElementById("heroCopy");
-  function onScroll() {
-    const r = heroEl.getBoundingClientRect(), total = heroEl.offsetHeight - innerHeight;
-    progress = REDUCED ? 0 : clamp(-r.top / total);
-    rail.style.width = progress * 100 + "%";
-    const step = progress < .12 ? -1 : progress < .42 ? 0 : progress < .6 ? 1 : progress < .78 ? 2 : 3;
-    stepsEl.forEach((li, i) => { li.classList.toggle("on", i === step); li.classList.toggle("done", i < step); });
-    copy.style.opacity = String(1 - clamp((progress - .04) / .1));
-    copy.style.transform = `translateY(${-clamp((progress - .04) / .1) * 30}px)`;
-    copy.style.pointerEvents = progress > .1 ? "none" : "";
-    scrim.style.opacity = String(1 - clamp((progress - .04) / .1) * .85);
-    stepsBox.classList.toggle("show", progress > .1 || REDUCED);
-  }
-  addEventListener("scroll", onScroll, { passive: true }); onScroll();
-  whenVisible(canvas, (v) => { visible = v; });
-
-  function frame(now) {
-    requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (!visible) return;
-    time += REDUCED ? 0 : dt;
-    // where the pointer touches the floor
-    ray.setFromCamera(mouse, camera);
-    if (ray.ray.intersectPlane(plane, hit)) smoothHit.lerp(hit, 0.12);
-    const p = progress;
-    const fly = clamp((p - .12) / .32);   // grid -> four bars
-    // the bar of the step being read glows brass
-    const step = p < .12 ? -1 : p < .42 ? 0 : p < .6 ? 1 : p < .78 ? 2 : 3;
-    for (let j = 0; j < 4; j++) glowBar[j] = lerp(glowBar[j], j === step && fly > .9 ? 1 : 0, .08);
-    for (let i = 0; i < N; i++) {
-      const d = T[i];
-      // floor: a wave that follows the pointer + click ripples + a slow breath
-      const dx = d.fx - smoothHit.x, dz = d.fz - smoothHit.z, dist = Math.hypot(dx, dz);
-      let lift = Math.exp(-dist * dist / 3.2) * 0.75;
-      for (const rp of ripples) {
-        const age = time - rp.t0, rd = Math.hypot(d.fx - rp.x, d.fz - rp.z), front = age * 7;
-        lift += Math.exp(-Math.pow(rd - front, 2) * 1.2) * Math.exp(-age * 1.1) * 0.9;
-      }
-      lift += Math.sin(time * 1.2 + d.fx * .5 + d.fz * .4) * 0.03;
-      const tiltX = Math.exp(-dist * dist / 3.2) * (dz / (dist + .001)) * 0.35, tiltZ = -Math.exp(-dist * dist / 3.2) * (dx / (dist + .001)) * 0.35;
-      // stacks
-      const k = ease(clamp((fly - d.delay * .45) / .55));
-      const sx = STACK_X[d.lot], sy = 0.06 + d.level * (TH + 0.012), sz = 0;
-      let x = lerp(d.fx, sx, k), y = lerp(lift, sy, k) + Math.sin(Math.PI * k) * 2.6, z = lerp(d.fz, sz, k);
-      let rx = lerp(tiltX, 0, k) + Math.sin(Math.PI * k) * d.spin * 2, ry = lerp(0, d.spin * .15, k), rz = lerp(tiltZ, 0, k);
-      const s = 1;
-      dummy.position.set(x, y, z); dummy.rotation.set(rx, ry, rz); dummy.scale.set(s, 1, s); dummy.updateMatrix();
-      tiles.setMatrixAt(i, dummy.matrix);
-      d.color.copy(d.base); if (glowBar[d.lot] > .01) d.color.lerp(BRASS, glowBar[d.lot] * .85);
-      tiles.setColorAt(i, d.color);
-    }
-    tiles.instanceMatrix.needsUpdate = true; tiles.instanceColor.needsUpdate = true;
-    // camera: high over the floor, then down to the stacks, with a little pointer parallax
-    const c = ease(fly);
-    const wide = camera.aspect > 1.1; // on a phone keep everything in the middle
-    camera.position.set(lerp(wide ? -3 : 0, wide ? -2.8 : -2.1, c) + pointerX * .8, lerp(wide ? 13 : 15, wide ? 6.5 : 7.5, c) + pointerY * .5, lerp(9.5, wide ? 15.5 : 19, c));
-    camera.lookAt(lerp(wide ? -4.2 : 0, wide ? 0.4 : -2.1, c), lerp(-1.2, 1.4, c), lerp(1.2, 0, c));
-    renderer.render(scene, camera);
-  }
-  requestAnimationFrame(frame);
-})();
 
 /* ================= STOCK DESK: a shelf of boxes ================= */
 (function desk() {
-  const canvas = document.getElementById("shelf");
+  const canvas = $("shelf");
   let renderer;
   try { renderer = makeRenderer(canvas, true); } catch (e) { return; }
   const scene = new THREE.Scene();
@@ -638,44 +888,37 @@ function whenVisible(el, cb) { new IntersectionObserver((es) => es.forEach((e) =
   scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
   camera.position.set(0, 3.4, 12.5); camera.lookAt(0, 2.45, 0);
-  const key = new THREE.DirectionalLight("#fff8ea", 2.4); key.position.set(4, 9, 7); key.castShadow = true;
+  const key = new THREE.DirectionalLight("#fff4e6", 2.4); key.position.set(4, 9, 7); key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -7, right: 7, top: 7, bottom: -3 }); key.shadow.camera.updateProjectionMatrix();
-  scene.add(key, new THREE.HemisphereLight("#ffffff", "#9aa7a1", 0.7));
-
+  const rim = new THREE.DirectionalLight("#B8A9FF", 1.2); rim.position.set(-6, 4, -4);
+  scene.add(key, rim, new THREE.HemisphereLight("#ffffff", "#2F2266", 0.8));
   const rig = new THREE.Group(); scene.add(rig);
-  // the rack: 3 shelves of 8 boxes
-  const steel = new THREE.MeshStandardMaterial({ color: "#2b4c3f", roughness: .5, metalness: .6 });
-  const plank = new THREE.MeshStandardMaterial({ color: "#c8b48a", roughness: .8 });
+  const steel = new THREE.MeshStandardMaterial({ color: "#FF9F1C", roughness: .4, metalness: .5 });
+  const plank = new THREE.MeshStandardMaterial({ color: "#3d2f80", roughness: .6 });
   const LEVEL_Y = [0.12, 1.86, 3.6], W = 9.4;
   LEVEL_Y.forEach((y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(W, 0.12, 2.2), plank); m.position.set(0, y - .06, 0); m.castShadow = m.receiveShadow = true; rig.add(m); });
   [-W / 2, W / 2].forEach((x) => [-1, 1].forEach((z) => { const p = new THREE.Mesh(new THREE.BoxGeometry(.12, 5.3, .12), steel); p.position.set(x, 2.6, z); p.castShadow = true; rig.add(p); }));
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: .18 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: .3 }));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; rig.add(floor);
-
-  // a carton with a printed label (drawn once)
   function labelTex() {
     const c = document.createElement("canvas"); c.width = 512; c.height = 256; const g = c.getContext("2d");
-    g.fillStyle = "#c9a878"; g.fillRect(0, 0, 512, 256);
+    g.fillStyle = "#d9b98a"; g.fillRect(0, 0, 512, 256);
     g.fillStyle = "rgba(0,0,0,.06)"; for (let i = 0; i < 40; i++) g.fillRect(0, i * 7, 512, 2);
-    g.fillStyle = "#EEF1EC"; g.fillRect(40, 60, 432, 136);
-    g.fillStyle = "#0F3D2E"; g.font = "800 46px Bricolage Grotesque, sans-serif"; g.fillText("ITEM 1042", 60, 120);
+    g.fillStyle = "#F6F4FF"; g.fillRect(40, 60, 432, 136);
+    g.fillStyle = "#23184F"; g.font = "800 46px Syne, sans-serif"; g.fillText("ITEM 1042", 60, 120);
     g.font = "500 32px Hind, sans-serif"; g.fillText("Lot A  ·  10 pcs", 60, 170);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
   }
   const BW = 1.08, BH = 1.3, BD = 1.7;
   const boxGeo = new THREE.BoxGeometry(BW, BH, BD);
-  const sideMat = new THREE.MeshStandardMaterial({ color: "#c9a878", roughness: .9 });
+  const sideMat = new THREE.MeshStandardMaterial({ color: "#d9b98a", roughness: .9 });
   const frontTex = labelTex();
   const mkMats = () => { const s = sideMat.clone(), f = new THREE.MeshStandardMaterial({ map: frontTex, roughness: .85 }); return [s, s, s, s, f, s]; };
   const tapeGeo = new THREE.BoxGeometry(BW * 1.01, BH * 1.01, 0.18);
-  const tapeMat = new THREE.MeshStandardMaterial({ color: "#C9A227", roughness: .35, metalness: .3 });
-
+  const tapeMat = new THREE.MeshStandardMaterial({ color: "#FF5D73", roughness: .35, metalness: .2 });
   const SLOTS = []; LEVEL_Y.forEach((y) => { for (let i = 0; i < 8; i++) SLOTS.push(new THREE.Vector3(-W / 2 + .66 + i * 1.155, y + BH / 2, 0)); });
-  const boxes = []; // { mesh, slot, hold, anim }
-  const st = { broken: 0 };
-  const anims = [];
+  const boxes = [], st = { broken: 0 }, anims = [];
   const animate = (dur, fn, done) => anims.push({ t: 0, dur, fn, done });
-
   function addBox() {
     const used = new Set(boxes.map((b) => b.slot)), slot = SLOTS.findIndex((_, i) => !used.has(i));
     if (slot < 0) return false;
@@ -683,30 +926,20 @@ function whenVisible(el, cb) { new IntersectionObserver((es) => es.forEach((e) =
     const tape = new THREE.Mesh(tapeGeo, tapeMat); tape.visible = false; mesh.add(tape);
     const to = SLOTS[slot].clone(), from = to.clone().add(new THREE.Vector3(0, 6 + Math.random() * 2, 0));
     mesh.position.copy(from); rig.add(mesh);
-    const b = { mesh, tape, slot, hold: false }; boxes.push(b);
-    animate(.7 + Math.random() * .25, (k) => { // drop with a small bounce
-      const e = k < .8 ? Math.pow(k / .8, 2) : 1 - Math.sin((k - .8) / .2 * Math.PI) * .06;
-      mesh.position.y = lerp(from.y, to.y, e); mesh.rotation.z = (1 - k) * .3;
-    });
+    boxes.push({ mesh, tape, slot, hold: false });
+    animate(.7 + Math.random() * .25, (k) => { const e = k < .8 ? Math.pow(k / .8, 2) : 1 - Math.sin((k - .8) / .2 * Math.PI) * .06; mesh.position.y = lerp(from.y, to.y, e); mesh.rotation.z = (1 - k) * .3; });
     return true;
   }
   function removeBox(b, how) {
     boxes.splice(boxes.indexOf(b), 1);
     const p0 = b.mesh.position.clone();
     if (how === "sell") animate(.8, (k) => { const e = ease(k); b.mesh.position.set(p0.x + e * 3, p0.y + Math.sin(Math.PI * k) * 1.4, p0.z + e * 7); b.mesh.rotation.y = e * 1.6; b.mesh.scale.setScalar(1 - e * .7); }, () => rig.remove(b.mesh));
-    else { // broken: shake, turn rust, tip over and fall
-      b.mesh.material.forEach((m) => m.color && m.color.set("#B5452B"));
+    else {
+      b.mesh.material.forEach((m) => m.color && m.color.set("#FF5D73"));
       animate(1.1, (k) => { if (k < .35) b.mesh.position.x = p0.x + Math.sin(k * 90) * .06; else { const e = (k - .35) / .65; b.mesh.rotation.x = e * 1.6; b.mesh.position.set(p0.x, p0.y - e * e * (p0.y + 1), p0.z + e * 1.6); b.mesh.scale.setScalar(1 - e * .5); } }, () => rig.remove(b.mesh));
     }
   }
-  function setHold(b, on) {
-    b.hold = on; b.tape.visible = on;
-    const y0 = b.mesh.position.y;
-    animate(.35, (k) => { b.mesh.position.y = y0 + Math.sin(Math.PI * k) * .35; });
-  }
-
-  // panel
-  const $ = (id) => document.getElementById(id);
+  function setHold(b, on) { b.hold = on; b.tape.visible = on; const y0 = b.mesh.position.y; animate(.35, (k) => { b.mesh.position.y = y0 + Math.sin(Math.PI * k) * .35; }); }
   const logEl = $("log");
   function log(key, n) {
     const li = document.createElement("li"); li.dataset.k = key; li.dataset.n = n;
@@ -725,8 +958,6 @@ function whenVisible(el, cb) { new IntersectionObserver((es) => es.forEach((e) =
   $("bIn").onclick = () => { let n = 0; for (let i = 0; i < 6; i++) if (addBox()) n++; if (n) log("lReceived", n); read(n ? "" : tt("full")); };
   $("bOut").onclick = () => { const av = boxes.filter((b) => !b.hold).sort((a, b) => b.slot - a.slot).slice(0, 3); if (!av.length) return read(tt("none")); av.forEach((b, i) => setTimeout(() => removeBox(b, "sell"), i * 120)); log("lSold", av.length); read(); };
   $("bBrk").onclick = () => { const b = boxes.filter((x) => !x.hold).sort((a, b) => b.slot - a.slot)[0]; if (!b) return; removeBox(b, "broken"); st.broken++; log("lBroken", 1); read(); };
-
-  // pointer: click a box to hold it, drag to turn the rack
   const ray = new THREE.Raycaster(), m = new THREE.Vector2();
   let drag = null, turn = -.18, turnTo = -.18;
   const pick = (e) => { const r = canvas.getBoundingClientRect(); m.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(m, camera); const h = ray.intersectObjects(boxes.map((b) => b.mesh), false)[0]; return h && boxes.find((b) => b.mesh === h.object); };
@@ -739,10 +970,8 @@ function whenVisible(el, cb) { new IntersectionObserver((es) => es.forEach((e) =
     if (drag && !drag.moved && e.target === canvas) { const b = pick(e); if (b) { setHold(b, !b.hold); log(b.hold ? "lHeld" : "lFree", 1); read(); } }
     drag = null;
   });
-
   function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.position.z = w / h < 1.2 ? 17 : 12.5; camera.lookAt(0, 2.45, 0); camera.updateProjectionMatrix(); }
   addEventListener("resize", resize); resize();
-  // start with a part-filled shelf
   for (let i = 0; i < 14; i++) addBox();
   read();
   let visible = false, last = performance.now();
@@ -758,26 +987,24 @@ function whenVisible(el, cb) { new IntersectionObserver((es) => es.forEach((e) =
   requestAnimationFrame(frame);
 })();
 
-/* ================= STAFF DAY: geo-fence, lunch, the owner's phone ================= */
+/* ================= TEAM DAY: geo-fence, lunch, the owner's phone ================= */
 (function staff() {
-  const svg = document.getElementById("geoSvg"), pin = document.getElementById("pin"), txt = document.getElementById("geoTxt"), bAtt = document.getElementById("bAtt"), bLunch = document.getElementById("bLunch");
-  const C = { x: 260, y: 190 }, R = 120, M_PER_UNIT = 50 / R; // the circle is 50 m
-  let pos = { x: 470, y: 120 }, dragging = false, attAt = null, lunchAt = null, lunchTimer = null;
-  const notes = document.getElementById("notes");
+  const svg = $("geoSvg"), pin = $("pin"), txt = $("geoTxt"), bAtt = $("bAtt"), bLunch = $("bLunch");
+  const C = { x: 260, y: 190 }, R = 120, M_PER_UNIT = 50 / R;
+  let pos = { x: 470, y: 120 }, dragging = false, attAt = null, lunchAt = null;
+  const notes = $("notes");
   function note(ico, k1, k2, v) {
     if (notes.querySelector(".empty")) notes.innerHTML = "";
     const d = document.createElement("div"); d.className = "note"; d.dataset.k1 = k1; d.dataset.k2 = k2; d.dataset.v = JSON.stringify(v);
     d.innerHTML = `<span class="ico">${ico}</span><b>${tt(k1)}</b><small>${tt(k2, v)}</small>`;
     notes.prepend(d);
   }
-  function inside() { return Math.hypot(pos.x - C.x, pos.y - C.y) <= R; }
+  const inside = () => Math.hypot(pos.x - C.x, pos.y - C.y) <= R;
   function update() {
     pin.setAttribute("transform", `translate(${pos.x} ${pos.y})`);
     const m = Math.round(Math.hypot(pos.x - C.x, pos.y - C.y) * M_PER_UNIT), ok = m <= 50;
-    txt.textContent = tt(ok ? "inside" : "outside", { m });
-    txt.classList.toggle("out", !ok);
-    if (attAt) { bAtt.textContent = tt("attDone", { t: tm(attAt) }); bAtt.disabled = true; }
-    else { bAtt.textContent = tt("att"); bAtt.disabled = !ok; }
+    txt.textContent = tt(ok ? "inside" : "outside", { m }); txt.classList.toggle("out", !ok);
+    if (attAt) { bAtt.textContent = tt("attDone", { t: tm(attAt) }); bAtt.disabled = true; } else { bAtt.textContent = tt("att"); bAtt.disabled = !ok; }
     if (!lunchAt) { bLunch.textContent = tt("lunch"); bLunch.disabled = !attAt; }
   }
   const toSvg = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
@@ -785,11 +1012,10 @@ function whenVisible(el, cb) { new IntersectionObserver((es) => es.forEach((e) =
   addEventListener("pointermove", (e) => { if (!dragging) return; const p = toSvg(e); pos = { x: clamp(p.x, 20, 580), y: clamp(p.y, 50, 390) }; update(); });
   addEventListener("pointerup", () => { dragging = false; });
   addEventListener("pointercancel", () => { dragging = false; });
-  // keyboard: the shop circle can be reached with the arrow keys too
   pin.setAttribute("tabindex", "0"); pin.setAttribute("role", "slider"); pin.setAttribute("aria-label", "Employee position");
   pin.addEventListener("keydown", (e) => { const s = 20, k = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key]; if (!k) return; e.preventDefault(); pos = { x: clamp(pos.x + k[0], 20, 580), y: clamp(pos.y + k[1], 50, 390) }; update(); });
   bAtt.onclick = () => { if (!inside()) return; attAt = new Date(); note("✅", "nAtt", "nAttS", { t: tm(attAt) }); update(); };
-  const arc = document.getElementById("ringArc"), FULL = 138.2;
+  const arc = $("ringArc"), FULL = 138.2;
   bLunch.onclick = () => {
     if (!attAt || lunchAt) return;
     lunchAt = new Date(); const back = new Date(lunchAt.getTime() + 3600000);
@@ -799,8 +1025,7 @@ function whenVisible(el, cb) { new IntersectionObserver((es) => es.forEach((e) =
     (function tick() {
       const k = clamp((performance.now() - start) / DUR);
       arc.setAttribute("stroke-dashoffset", String(FULL * (1 - k)));
-      if (k < 1) lunchTimer = requestAnimationFrame(tick);
-      else { bLunch.textContent = tt("lunchOver"); note("⏰", "nBack", "nBackS", { t: tm(back) }); }
+      if (k < 1) requestAnimationFrame(tick); else { bLunch.textContent = tt("lunchOver"); note("⏰", "nBack", "nBackS", { t: tm(back) }); }
     })();
   };
   addEventListener("pi-lang", () => {
@@ -808,11 +1033,9 @@ function whenVisible(el, cb) { new IntersectionObserver((es) => es.forEach((e) =
     notes.querySelectorAll(".note").forEach((d) => { d.querySelector("b").textContent = tt(d.dataset.k1); d.querySelector("small").textContent = tt(d.dataset.k2, JSON.parse(d.dataset.v)); });
     if (lunchAt) bLunch.textContent = arc.getAttribute("stroke-dashoffset") === "0" ? tt("lunchOver") : tt("lunchOn", { t: tm(new Date(lunchAt.getTime() + 3600000)) });
   });
-  const clock = document.getElementById("clock"); const tickClock = () => (clock.textContent = tm(new Date())); tickClock(); setInterval(tickClock, 15000);
+  const clock = $("clock"); const tickClock = () => (clock.textContent = tm(new Date())); tickClock(); setInterval(tickClock, 15000);
   update();
-
-  // the day line fills as you scroll past it
-  const day = document.getElementById("day"), items = [...day.children];
+  const day = $("day"), items = [...day.children];
   function dayFill() {
     const r = day.getBoundingClientRect(), k = clamp((innerHeight * .8 - r.top) / (r.height + innerHeight * .4));
     day.style.setProperty("--fill", (REDUCED ? 100 : k * 100) + "%");
@@ -820,12 +1043,6 @@ function whenVisible(el, cb) { new IntersectionObserver((es) => es.forEach((e) =
   }
   addEventListener("scroll", dayFill, { passive: true }); dayFill();
 })();
-
-/* magnetic buttons (mouse only) */
-document.querySelectorAll(".btn").forEach((b) => {
-  b.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse" || REDUCED) return; const r = b.getBoundingClientRect(); b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * .18}px, ${(e.clientY - r.top - r.height / 2) * .25}px)`; });
-  b.addEventListener("pointerleave", () => (b.style.transform = ""));
-});
 </script>
 </body>
 </html>

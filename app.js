@@ -13,13 +13,14 @@ import {
   getFirestore, collection, doc, addDoc, setDoc, getDoc, updateDoc, deleteDoc,
   getDocs, query, where, orderBy, serverTimestamp, onSnapshot, runTransaction, writeBatch, deleteField
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import { initSuite } from "./suite.js?v=20261127-3";
-import { initEnquiry, compressImage } from "./enquiry.js?v=20261127-3";
-import { initI18n } from "./i18n.js?v=20261127-3";
-import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261127-3";
-import { initMarketing } from "./marketing.js?v=20261127-3";
-import { initUI, stockStatus } from "./ui.js?v=20261127-3";
-import { initStudio } from "./studio.js?v=20261127-3";
+import { initSuite } from "./suite.js?v=20261207-1";
+import { initEnquiry, compressImage } from "./enquiry.js?v=20261207-1";
+import { initI18n } from "./i18n.js?v=20261207-1";
+import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261207-1";
+import { initMarketing } from "./marketing.js?v=20261207-1";
+import { initUI, stockStatus } from "./ui.js?v=20261207-1";
+import { initStudio } from "./studio.js?v=20261207-1";
+import { pdfItems } from "./pdfstock.js?v=20261207-1";
 
 const firebaseConfig = {
   apiKey: "AIzaSyA5T82D_9QzJZjCRS7_xU47TQJ9a8RKpOo",
@@ -2836,7 +2837,7 @@ function renderDevData() {
   const on = devCompanies.filter((c) => c.ai).length;
   const allBox = `<div class="task-card dev-ai" style="flex-direction:column; align-items:stretch; text-align:left">
       <div class="task-title" style="font-size:1.1em">🤖 Photo reading – AI key for all companies</div>
-      <div class="task-meta">Used for the enquiry memo scan, "Add from photo" in Inventory and "Tally bill photo" in Billing. Only developers can set it; owners and employees cannot see or change it here.
+      <div class="task-meta">Used for the enquiry memo scan, "Add from photo / PDF" in Inventory and "Tally bill photo" in Billing. Only developers can set it; owners and employees cannot see or change it here.
         On in ${on} of ${devCompanies.length} companies.</div>
       <div class="dev-ai-row"><input id="devAiKeyAll" type="password" autocomplete="off" placeholder="Anthropic API key (sk-ant-...)">
         <input id="devAiModelAll" placeholder="Model (empty = claude-sonnet-5-5)">
@@ -3017,6 +3018,35 @@ function scanMatch(r) {
   const full = inventory.find((i) => scanKey(i.name + " " + (i.size && i.size !== "-" ? i.size : "")) === scanKey(r.name + " " + (r.size || "")));
   return full ? full.id : "";
 }
+// what the AI is asked to read from a photo or a PDF of a bill / challan / stock list
+function scanPrompt(what) {
+  const stock = inventory.map((i) => i.name + (i.size && i.size !== "-" ? " | " + i.size : "")).slice(0, 400);
+  return what + " is from an Indian shop, showroom or business (for example tiles, ceramics, sanitaryware, plumbing, hardware or any other goods). It can be a supplier bill / purchase invoice, a delivery challan, " +
+    "a price list, a printed or handwritten stock list, or product boxes with labels. List every product line you can read" + (what === "This PDF" ? " on every page" : "") + ".\n" +
+    "For each line give: name (product name, spelling corrected, without the quantity), category (only if clear, e.g. Floor Tiles, Wall Tiles, Sanitary, Plumbing, Hardware, Electrical; else empty), " +
+    "size (e.g. 600x600, 1 inch; else empty), unit (box, pcs, nos, sqft, kg...; else empty), qty (number of units received or listed, as a number; 0 if not written), " +
+    "price (rate per unit as a number, 0 if not written), and stockName: the exact name from our product list below if it is clearly the same product, else empty.\n" +
+    "Copy numbers exactly. Never invent a product or a number. Skip totals, taxes, transport and discount lines.\n" +
+    (stock.length ? "Our product list (name | size): " + stock.join("; ") + "\n" : "") +
+    'Reply with ONLY this JSON: {"supplier":"","billNo":"","items":[{"name":"","category":"","size":"","unit":"","qty":0,"price":0,"stockName":""}]}';
+}
+// the products that were read -> the review screen (nothing is saved until the owner presses Save)
+let scanSource = "photo"; // shown in the stock history: photo or PDF
+function showScanResult(r, note, source) {
+  scanSource = source || "photo";
+  const items = (r && Array.isArray(r.items) ? r.items : []).filter((x) => x && normalizeString(x.name));
+  if (!items.length) return false;
+  scanRows = items.map((x) => {
+    const row = { on: true, name: normalizeString(x.name), category: normalizeString(x.category), size: normalizeString(x.size), unit: normalizeString(x.unit),
+      qty: Math.max(0, Number(x.qty) || 0), price: Math.max(0, Number(x.price) || 0), stockName: normalizeString(x.stockName), supplier: normalizeString(r.supplier) };
+    row.match = scanMatch(row);
+    return row;
+  });
+  $("scanSupplier").innerText = [r.supplier ? "Supplier: " + normalizeString(r.supplier) : "", r.billNo ? "Bill no.: " + normalizeString(r.billNo) : "", note || ""].filter(Boolean).join(" · ");
+  renderScanRows();
+  $("scanItemsModal").classList.add("open");
+  return true;
+}
 window.scanItemsPhoto = async function (input) {
   const file = input.files && input.files[0];
   input.value = "";
@@ -3024,30 +3054,33 @@ window.scanItemsPhoto = async function (input) {
   try {
     loading(true);
     const img = await compressImage(file, 1600, 0.85, 4000000);
-    const stock = inventory.map((i) => i.name + (i.size && i.size !== "-" ? " | " + i.size : "")).slice(0, 400);
-    const r = await enquiry.readPhoto(img,
-      "This photo is from an Indian tiles, ceramics, sanitaryware, plumbing and hardware showroom. It can be a supplier bill / purchase invoice, a delivery challan, " +
-      "a printed or handwritten stock list, or product boxes with labels. List every product line you can read.\n" +
-      "For each line give: name (product name, spelling corrected, without the quantity), category (only if clear, e.g. Floor Tiles, Wall Tiles, Sanitary, Plumbing, Hardware; else empty), " +
-      "size (e.g. 600x600, 1 inch; else empty), unit (box, pcs, nos, sqft, kg...; else empty), qty (number of units received or listed, as a number; 0 if not written), " +
-      "price (rate per unit as a number, 0 if not written), and stockName: the exact name from our product list below if it is clearly the same product, else empty.\n" +
-      "Copy numbers exactly. Never invent a product or a number. Skip totals, taxes, transport and discount lines.\n" +
-      (stock.length ? "Our product list (name | size): " + stock.join("; ") + "\n" : "") +
-      'Reply with ONLY this JSON: {"supplier":"","billNo":"","items":[{"name":"","category":"","size":"","unit":"","qty":0,"price":0,"stockName":""}]}', 4000);
-    const items = (r && Array.isArray(r.items) ? r.items : []).filter((x) => x && normalizeString(x.name));
-    if (!items.length) return toast("No products could be read. Take a clear, straight photo in good light and try again.");
-    scanRows = items.map((x) => {
-      const row = { on: true, name: normalizeString(x.name), category: normalizeString(x.category), size: normalizeString(x.size), unit: normalizeString(x.unit),
-        qty: Math.max(0, Number(x.qty) || 0), price: Math.max(0, Number(x.price) || 0), stockName: normalizeString(x.stockName), supplier: normalizeString(r.supplier) };
-      row.match = scanMatch(row);
-      return row;
-    });
-    $("scanSupplier").innerText = [r.supplier ? "Supplier: " + normalizeString(r.supplier) : "", r.billNo ? "Bill no.: " + normalizeString(r.billNo) : ""].filter(Boolean).join(" · ");
-    renderScanRows();
-    $("scanItemsModal").classList.add("open");
+    const r = await enquiry.readPhoto(img, scanPrompt("This photo"), 4000);
+    if (!showScanResult(r)) toast("No products could be read. Take a clear, straight photo in good light and try again.");
   } catch (err) { console.error(err); toast(err.message); }
   finally { loading(false); }
 };
+// 📄 products from a PDF: the AI reads any PDF (also scanned ones); without AI the text inside the PDF is read
+const fileBase64 = (file) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1] || ""); fr.onerror = () => rej(new Error("The file could not be read.")); fr.readAsDataURL(file); });
+window.scanItemsPdf = async function (input) {
+  const file = input.files && input.files[0];
+  input.value = "";
+  if (!file) return;
+  if (!/pdf/i.test(file.type) && !/\.pdf$/i.test(file.name)) return toast("Choose a PDF file.");
+  if (file.size > 15 * 1024 * 1024) return toast("This PDF is too big. Use a PDF under 15 MB, or split it into parts.");
+  try {
+    loading(true);
+    if (await enquiry.aiOn()) {
+      const r = await enquiry.readPdf(await fileBase64(file), scanPrompt("This PDF"), 8000);
+      if (!showScanResult(r, "📄 " + file.name, "PDF")) toast("No products could be read from this PDF.");
+      return;
+    }
+    const r = await pdfItems(file);
+    if (r.scanned) return toast("This PDF is a scanned picture with no text inside. Upload a PDF made by your billing software, or take a photo instead.");
+    if (!showScanResult({ items: r.items }, `📄 ${file.name} · ${r.items.length} lines read. Please check every line.`, "PDF")) toast("No product lines were found in this PDF. It needs a table with the product name and quantity or rate.");
+  } catch (err) { console.error(err); toast(err.message); }
+  finally { loading(false); }
+};
+
 function renderScanRows() {
   const opts = [...inventory].sort((a, b) => (a.name || "").localeCompare(b.name || ""));
   $("scanItemsBody").innerHTML = scanRows.map((r, k) => `<div class="scan-row ${r.on ? "" : "off"}">
@@ -3094,7 +3127,7 @@ window.saveScanItems = async function () {
           if (!snap.exists()) throw new Error("A product you chose no longer exists. Choose again");
           const d = snap.data();
           tx.update(ref, { qty: (Number(d.qty) || 0) + r.qty });
-          tx.set(doc(collection(db, "companies", companyID, "history")), { action: "STOCK IN (photo)", qty: r.qty, item: d.name, itemId: r.match, user, time: serverTimestamp() });
+          tx.set(doc(collection(db, "companies", companyID, "history")), { action: `STOCK IN (${scanSource})`, qty: r.qty, item: d.name, itemId: r.match, user, time: serverTimestamp() });
         });
         stocked++; scanRows = scanRows.filter((x) => x !== r);
       } else {
@@ -3103,7 +3136,7 @@ window.saveScanItems = async function () {
           qty: r.qty, hold: 0, broken: 0, photoUrl: "", photo: "", price: r.price, minQty: 5,
           ...(r.supplier ? { supplier: r.supplier } : {}), createdBy: currentUser.uid, createdAt: serverTimestamp()
         });
-        if (r.qty > 0) await addDoc(collection(db, "companies", companyID, "history"), { action: "STOCK IN (new product, photo)", qty: r.qty, item: normalizeString(r.name), itemId: ref.id, user, time: serverTimestamp() });
+        if (r.qty > 0) await addDoc(collection(db, "companies", companyID, "history"), { action: `STOCK IN (new product, ${scanSource})`, qty: r.qty, item: normalizeString(r.name), itemId: ref.id, user, time: serverTimestamp() });
         added++; scanRows = scanRows.filter((x) => x !== r);
       }
     }

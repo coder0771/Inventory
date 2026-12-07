@@ -6924,6 +6924,62 @@ const DICT = {
 "देखें Pro Inventory क्या-क्या कर सकता है",
 "Pro Inventory काय काय करू शकते ते पाहा"
 ],
+"Add from photo / PDF": [
+"फोटो / PDF से जोड़ें",
+"फोटो / PDF मधून जोडा"
+],
+"Upload a PDF": [
+"PDF अपलोड करें",
+"PDF अपलोड करा"
+],
+"Products read from the photo or PDF": [
+"फोटो या PDF से पढ़े गए प्रोडक्ट",
+"फोटो किंवा PDF मधून वाचलेली उत्पादने"
+],
+"Choose a PDF file": [
+"PDF फ़ाइल चुनें",
+"PDF फाइल निवडा"
+],
+"This PDF is too big. Use a PDF under 15 MB, or split it into parts": [
+"यह PDF बहुत बड़ी है। 15 MB से छोटी PDF लें, या इसे हिस्सों में बाँटें",
+"ही PDF खूप मोठी आहे. 15 MB पेक्षा लहान PDF वापरा, किंवा तिचे भाग करा"
+],
+"No products could be read from this PDF": [
+"इस PDF से कोई प्रोडक्ट नहीं पढ़ा जा सका",
+"या PDF मधून एकही उत्पादन वाचता आले नाही"
+],
+"This PDF is a scanned picture with no text inside. Upload a PDF made by your billing software, or take a photo instead": [
+"यह PDF स्कैन की हुई तस्वीर है, इसमें टेक्स्ट नहीं है। अपने बिलिंग सॉफ़्टवेयर से बनी PDF अपलोड करें, या फोटो लें",
+"ही PDF स्कॅन केलेले चित्र आहे, यात मजकूर नाही. तुमच्या बिलिंग सॉफ्टवेअरने बनवलेली PDF अपलोड करा, किंवा फोटो काढा"
+],
+"No product lines were found in this PDF. It needs a table with the product name and quantity or rate": [
+"इस PDF में प्रोडक्ट की लाइनें नहीं मिलीं। इसमें प्रोडक्ट के नाम और मात्रा या रेट वाली तालिका होनी चाहिए",
+"या PDF मध्ये उत्पादनांच्या ओळी सापडल्या नाहीत. त्यात उत्पादनाचे नाव आणि नग किंवा दर असलेला तक्ता हवा"
+],
+"{} lines read. Please check every line": [
+"{} लाइनें पढ़ी गईं। कृपया हर लाइन जाँचें",
+"{} ओळी वाचल्या. कृपया प्रत्येक ओळ तपासा"
+],
+"The PDF reader could not be downloaded. Check the internet connection and try again": [
+"PDF रीडर डाउनलोड नहीं हो सका। इंटरनेट जाँचें और फिर कोशिश करें",
+"PDF रीडर डाउनलोड झाला नाही. इंटरनेट तपासा आणि पुन्हा प्रयत्न करा"
+],
+"This PDF is locked with a password. Remove the password and try again": [
+"यह PDF पासवर्ड से बंद है। पासवर्ड हटाकर फिर कोशिश करें",
+"ही PDF पासवर्डने बंद आहे. पासवर्ड काढून पुन्हा प्रयत्न करा"
+],
+"This file could not be opened as a PDF": [
+"यह फ़ाइल PDF के रूप में नहीं खुल सकी",
+"ही फाइल PDF म्हणून उघडली नाही"
+],
+"PDF reading with AI is not turned on yet. Contact the developer to turn it on": [
+"AI से PDF पढ़ना अभी चालू नहीं है। चालू करने के लिए डेवलपर से संपर्क करें",
+"AI ने PDF वाचणे अजून सुरू नाही. सुरू करण्यासाठी डेव्हलपरशी संपर्क करा"
+],
+"The PDF has too many lines to read at once. Split it into smaller PDFs and try again": [
+"PDF में एक बार में पढ़ने के लिए बहुत ज़्यादा लाइनें हैं। इसे छोटी PDF में बाँटकर फिर कोशिश करें",
+"PDF मध्ये एकावेळी वाचण्यासाठी खूप ओळी आहेत. ती लहान PDF मध्ये विभागून पुन्हा प्रयत्न करा"
+],
 };
 
 /* <i18npure> */
