@@ -13,14 +13,14 @@ import {
   getFirestore, collection, doc, addDoc, setDoc, getDoc, updateDoc, deleteDoc,
   getDocs, query, where, orderBy, serverTimestamp, onSnapshot, runTransaction, writeBatch, deleteField
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import { initSuite } from "./suite.js?v=20261207-1";
-import { initEnquiry, compressImage } from "./enquiry.js?v=20261207-1";
-import { initI18n } from "./i18n.js?v=20261207-1";
-import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261207-1";
-import { initMarketing } from "./marketing.js?v=20261207-1";
-import { initUI, stockStatus } from "./ui.js?v=20261207-1";
-import { initStudio } from "./studio.js?v=20261207-1";
-import { pdfItems } from "./pdfstock.js?v=20261207-1";
+import { initSuite } from "./suite.js?v=20261208-1";
+import { initEnquiry, compressImage } from "./enquiry.js?v=20261208-1";
+import { initI18n } from "./i18n.js?v=20261208-1";
+import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261208-1";
+import { initMarketing } from "./marketing.js?v=20261208-1";
+import { initUI, stockStatus } from "./ui.js?v=20261208-1";
+import { initStudio } from "./studio.js?v=20261208-1";
+import { pdfItems } from "./pdfstock.js?v=20261208-1";
 
 const firebaseConfig = {
   apiKey: "AIzaSyA5T82D_9QzJZjCRS7_xU47TQJ9a8RKpOo",
@@ -2056,6 +2056,7 @@ function askConfirm(msg) {
     if (confirmResolve) confirmResolve(false); // an older question still open: that one is a No
     const res = pauseLoading(res0);
     $("confirmText").innerText = msg;
+    $("confirmText").classList.toggle("multi", String(msg).includes("\n"));
     $("confirmModal").classList.add("open");
     confirmResolve = res;
     setTimeout(() => { const y = document.querySelector("#confirmModal .btn-danger"); if (y) y.focus(); }, 30); // Enter = Yes, Escape = No
@@ -2079,6 +2080,8 @@ window.promptAnswer = (ok) => {
   if (promptResolve) promptResolve(ok ? $("promptInput").value : null);
   promptResolve = null;
 };
+// the same questions for any part of the page (and for checks)
+window.askConfirm = askConfirm; window.askText = askText;
 window.confirmAnswer = (yes) => {
   $("confirmModal").classList.remove("open");
   if (confirmResolve) confirmResolve(yes);

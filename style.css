@@ -1386,3 +1386,17 @@ body.studio-on { overflow: hidden; }
   .studio.panel-open .st-stage { padding-bottom: calc(58vh + 10px); }
 }
 @media (max-width: 900px) { .st-tools .st-primary { order: -2; } .st-tools .st-tb:not(.st-primary) { order: 1; } .st-top { gap: 6px; padding: 6px 8px; } .st-name { width: 110px; } }
+
+/* ===== Yes / No questions and typed answers always on top =====
+   (above notification cards, the language switch and the loading screen; messages never cover the buttons) */
+#toast { pointer-events: none; }
+body:has(#confirmModal.open) #toast, body:has(#promptModal.open) #toast { bottom: auto; top: 14px; transform: translateX(-50%) translateY(-120px); }
+body:has(#confirmModal.open) #toast.show, body:has(#promptModal.open) #toast.show { transform: translateX(-50%) translateY(0); }
+body:has(#confirmModal.open) #alertStack, body:has(#promptModal.open) #alertStack { visibility: hidden; }
+#confirmModal .modal-content, #promptModal .modal-content { max-height: calc(100dvh - 24px); overflow-y: auto; }
+#confirmModal .dlg-btns, #promptModal .dlg-btns { position: sticky; bottom: -24px; background: var(--surface); padding-bottom: 4px; margin-bottom: -4px; }
+/* a question with details (stock preview): title on the first line, the rest as an easy list */
+#confirmText.multi { font-size: .98rem; font-weight: 500; line-height: 1.55; text-align: left; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-top: 12px; }
+#confirmText.multi::first-line { font-weight: 800; font-size: 1.08rem; }
+body:has(#stDialog:not(.hidden)) #alertStack, body:has(#formModal.open) #alertStack { visibility: hidden; }
+body:has(#formModal.open) #toast { pointer-events: none; }
