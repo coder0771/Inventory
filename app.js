@@ -13,14 +13,14 @@ import {
   getFirestore, collection, doc, addDoc, setDoc, getDoc, updateDoc, deleteDoc,
   getDocs, query, where, orderBy, serverTimestamp, onSnapshot, runTransaction, writeBatch, deleteField
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import { initSuite } from "./suite.js?v=20261211-2";
-import { initEnquiry, compressImage, claudeCall, AI_DEFAULT_MODEL } from "./enquiry.js?v=20261211-2";
-import { initI18n } from "./i18n.js?v=20261211-2";
-import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261211-2";
-import { initMarketing } from "./marketing.js?v=20261211-2";
-import { initUI, stockStatus } from "./ui.js?v=20261211-2";
-import { initStudio } from "./studio.js?v=20261211-2";
-import { pdfItems } from "./pdfstock.js?v=20261211-2";
+import { initSuite } from "./suite.js?v=20261211-3";
+import { initEnquiry, compressImage, claudeCall, AI_DEFAULT_MODEL } from "./enquiry.js?v=20261211-3";
+import { initI18n } from "./i18n.js?v=20261211-3";
+import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261211-3";
+import { initMarketing } from "./marketing.js?v=20261211-3";
+import { initUI, stockStatus } from "./ui.js?v=20261211-3";
+import { initStudio } from "./studio.js?v=20261211-3";
+import { pdfItems } from "./pdfstock.js?v=20261211-3";
 
 const firebaseConfig = {
   apiKey: "AIzaSyA5T82D_9QzJZjCRS7_xU47TQJ9a8RKpOo",
@@ -2842,6 +2842,7 @@ function renderDevData() {
       <div class="task-title" style="font-size:1.1em">🤖 Photo reading – AI key for all companies</div>
       <div class="task-meta">Used for the enquiry memo scan, "Add from photo / PDF" in Inventory and "Tally bill photo" in Billing. Only developers can set it; owners and employees cannot see or change it here.
         On in ${on} of ${devCompanies.length} companies.</div>
+      ${on && on < devCompanies.length ? `<div class="dev-ai-row"><button class="btn btn-primary" onclick="devFillAi()">✅ Turn on where it is off – same key (${devCompanies.length - on})</button></div>` : ""}
       <div class="dev-ai-row"><input id="devAiKeyAll" type="password" autocomplete="off" placeholder="Anthropic API key (sk-ant-...)">
         <input id="devAiModelAll" placeholder="Model (empty = claude-sonnet-5-5)">
         <button class="btn btn-primary" onclick="devSaveAi('ALL')">Save for all companies</button>
@@ -2879,6 +2880,22 @@ window.devSaveAi = async (id) => {
     loading(true);
     for (const c of targets) await setDoc(doc(db, "companies", c.id, "aiConfig", "main"), { ...(key ? { key } : {}), model, updatedAt: serverTimestamp(), setBy: "developer" }, { merge: true });
     toast(all ? "Photo reading is on for all companies" : "Photo reading saved");
+    await loadDevData();
+  } catch (err) { console.error(err); toast(err.code === "permission-denied" ? "Publish the latest firestore.rules in Firebase first" : "Could not save: " + err.message); }
+  finally { loading(false); }
+};
+// copy a saved key to every company that has none (for example companies made after "Save for all")
+window.devFillAi = async () => {
+  const from = devCompanies.find((c) => c.ai), targets = devCompanies.filter((c) => !c.ai);
+  if (!from || !targets.length) return;
+  if (!(await askConfirm(`Turn on photo reading in ${targets.length} more ${targets.length === 1 ? "company" : "companies"} with the key …${from.ai.last4}?`))) return;
+  try {
+    loading(true);
+    const a = await getDoc(doc(db, "companies", from.id, "aiConfig", "main"));
+    const { key, model } = a.data() || {};
+    if (!key) return toast("Paste the API key first");
+    for (const c of targets) await setDoc(doc(db, "companies", c.id, "aiConfig", "main"), { key, model: model || "", updatedAt: serverTimestamp(), setBy: "developer" }, { merge: true });
+    toast("Photo reading is on for all companies");
     await loadDevData();
   } catch (err) { console.error(err); toast(err.code === "permission-denied" ? "Publish the latest firestore.rules in Firebase first" : "Could not save: " + err.message); }
   finally { loading(false); }

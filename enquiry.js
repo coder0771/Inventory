@@ -591,12 +591,16 @@ export function initEnquiry(ctx) {
   async function aiCfg() {
     // read again after a minute, so a new key or model from the developer works without reloading
     if (V.ai && Date.now() - (V.aiAt || 0) < 60000) return V.ai;
-    try { const a = await getDoc(D("aiConfig", "main")); V.ai = a.exists() ? a.data() : null; V.aiAt = Date.now(); } catch (e) { V.ai = null; }
+    V.aiDenied = false;
+    try { const a = await getDoc(D("aiConfig", "main")); V.ai = a.exists() ? a.data() : null; V.aiAt = Date.now(); }
+    catch (e) { console.warn("photo reading key could not be read", e); V.ai = null; V.aiDenied = e && e.code === "permission-denied"; }
     return V.ai;
   }
   const mediaOf = (dataUrl) => (String(dataUrl).match(/^data:(image\/[a-z+]+);/i) || [])[1] || "image/jpeg";
   async function needKey(what) {
     const cfg = await aiCfg();
+    // the key is there but the database did not allow reading it: the new rules were not published yet
+    if (V.aiDenied) throw new Error(isAdmin() ? "Photo reading is blocked by the database rules. Publish the latest firestore.rules in Firebase, then try again." : "Photo reading is blocked right now. Ask the owner.");
     if (!cfg || !cfg.key) throw new Error(isAdmin() ? `${what} is not turned on yet. Contact the developer to turn it on.` : `${what} is not turned on yet. Ask the owner.`);
     return cfg;
   }
@@ -791,7 +795,8 @@ export function initEnquiry(ctx) {
       try { const d = await getDoc(D("brand", id)); if (d.exists() && d.data().img) { $(el).src = d.data().img; $(el).classList.remove("hidden"); } } catch (e) {}
     }
     try { const a = await getDoc(D("aiConfig", "main")); const ok = a.exists() && a.data().key;
-      $("aiStatus").innerText = ok ? "✅ Photo reading is on" : "Photo reading is off."; } catch (e) { $("aiStatus").innerText = ""; }
+      $("aiStatus").innerText = ok ? "✅ Photo reading is on" : "Photo reading is off."; }
+    catch (e) { $("aiStatus").innerText = e && e.code === "permission-denied" ? "Photo reading is blocked by the database rules. Publish the latest firestore.rules in Firebase, then try again." : ""; }
   }
   const closeKit = () => $("kitModal").classList.remove("open");
   async function saveKit() {

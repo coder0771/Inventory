@@ -7244,6 +7244,30 @@ const DICT = {
 "AI से PDF पढ़ना",
 "AI ने PDF वाचन"
 ],
+"Photo reading is blocked by the database rules. Publish the latest firestore.rules in Firebase, then try again.": [
+"फोटो पढ़ना डेटाबेस नियमों से रुका हुआ है। Firebase में नए firestore.rules पब्लिश करें, फिर से कोशिश करें।",
+"फोटो वाचन डेटाबेस नियमांमुळे थांबले आहे. Firebase मध्ये नवीन firestore.rules पब्लिश करा, मग पुन्हा प्रयत्न करा."
+],
+"Photo reading is blocked right now. Ask the owner.": [
+"फोटो पढ़ना अभी रुका हुआ है। मालिक से पूछें।",
+"फोटो वाचन सध्या थांबले आहे. मालकाला विचारा."
+],
+"Turn on where it is off – same key": [
+"जहाँ बंद है वहाँ चालू करें – वही key",
+"जिथे बंद आहे तिथे चालू करा – तीच key"
+],
+"Turn on photo reading in {} more {} with the key …{}?": [
+"key …{3} से {1} और {2} में फोटो पढ़ना चालू करें?",
+"key …{3} ने आणखी {1} {2} मध्ये फोटो वाचन चालू करायचे?"
+],
+"company": [
+"कंपनी",
+"कंपनी"
+],
+"1 company": [
+"1 कंपनी",
+"1 कंपनी"
+],
 };
 
 /* <i18npure> */
