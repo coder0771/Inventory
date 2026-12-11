@@ -46,11 +46,7 @@ function eqParseTime(v) {
   else return "";
   return h < 24 && mi < 60 ? String(h).padStart(2, "0") + ":" + String(mi).padStart(2, "0") : "";
 }
-function eqJson(text) {
-  const t = String(text || ""), a = t.indexOf("{"), b = t.lastIndexOf("}");
-  if (a < 0 || b <= a) return null;
-  try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
-}
+function eqJson(text) { return aiParseJSON(text); }
 // turns the AI's JSON into form values; stock items are matched by name so the price and item link fill in too
 function eqScanPatch(text, stock) {
   const j = eqJson(text);
@@ -210,11 +206,78 @@ function eqFollowDue(e, kit, now) {
 }
 /* </eqpure> */
 
+/* ---------------- 🤖 Claude AI (photo / PDF / memo reading, marketing text) ---------------- */
+export const AI_DEFAULT_MODEL = "claude-sonnet-5-5";
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// what went wrong, in words the owner can act on
+export function aiErrorText(status, err, what) {
+  const m = String((err && err.error && err.error.message) || (err && err.message) || "").toLowerCase();
+  const thing = what || "the photo";
+  if (status === 0) return "The AI could not be reached. Check the internet connection and try again.";
+  if (status === 401) return "The photo-reading key is not valid any more. The developer must save a new key in the developer console.";
+  if (status === 403) return "The photo-reading key is not allowed to do this. The developer must check the key in the developer console.";
+  if (/credit balance|billing|purchase credits|insufficient/.test(m)) return "The AI account has run out of credit. The developer must add credit at console.anthropic.com.";
+  if (status === 413 || /too large|exceeds|maximum/.test(m)) return `${thing[0].toUpperCase() + thing.slice(1)} is too large for the AI. Take it again, a little further away, or split the PDF.`;
+  if (/image|media|could not process|invalid base64|pdf/.test(m) && status === 400) return `The AI could not open ${thing}. Take a fresh photo (JPG or PNG) and try again.`;
+  if (status === 429) return "Too many requests at once. Wait a minute and try again.";
+  if (status === 529 || status >= 500) return "The AI service is busy right now. Try again in a minute.";
+  return `The AI could not read ${thing}: ${(err && err.error && err.error.message) || "error " + status}`;
+}
+// read a JSON object out of the AI answer; also mends an answer that was cut off in the middle of a list
+export function aiParseJSON(text) {
+  let t = String(text || "").replace(/```(?:json)?/gi, "");
+  const a = t.indexOf("{");
+  if (a < 0) return null;
+  t = t.slice(a);
+  const b = t.lastIndexOf("}");
+  if (b >= 0) { try { return JSON.parse(t.slice(0, b + 1)); } catch (e) {} }
+  // cut off: keep everything up to the last complete {...} inside the open list, then close what is still open
+  for (let end = t.lastIndexOf("}"); end > 0; end = t.lastIndexOf("}", end - 1)) {
+    let part = t.slice(0, end + 1), stack = [], inStr = false;
+    for (let i = 0; i < part.length; i++) {
+      const ch = part[i];
+      if (inStr) { if (ch === "\\") i++; else if (ch === '"') inStr = false; continue; }
+      if (ch === '"') inStr = true; else if (ch === "{" || ch === "[") stack.push(ch); else if (ch === "}" || ch === "]") stack.pop();
+    }
+    if (inStr) continue;
+    const close = stack.reverse().map((c) => (c === "{" ? "}" : "]")).join("");
+    try { const o = JSON.parse(part + close); o._cut = true; return o; } catch (e) {}
+  }
+  return null;
+}
+// one call to Claude with: busy / network retries, a fallback to the standard model when the saved model name is wrong,
+// and one more try with more room when a long list was cut off. Returns { text, stop }.
+export async function claudeCall(cfg, content, maxTokens, what) {
+  let model = (cfg.model || "").trim() || AI_DEFAULT_MODEL, max = maxTokens || 4000, lastErr = null, netFails = 0, busy = 0;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    let res, body = null;
+    try {
+      res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-api-key": cfg.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+        body: JSON.stringify({ model, max_tokens: max, messages: [{ role: "user", content }] })
+      });
+    } catch (e) { lastErr = aiErrorText(0, null, what); if (++netFails >= 2) break; await wait(1200); continue; }
+    body = await res.json().catch(() => ({}));
+    if (res.ok) {
+      const text = (body.content || []).map((b) => b.text || "").join("");
+      if (body.stop_reason === "max_tokens" && max < 16000) { max = Math.min(16000, max * 2); lastErr = null; continue; }
+      return { text, stop: body.stop_reason, model };
+    }
+    const msg = String((body.error && body.error.message) || "").toLowerCase(), type = body.error && body.error.type;
+    if ((res.status === 404 || type === "not_found_error" || /model/.test(msg) && res.status === 400) && model !== AI_DEFAULT_MODEL) { model = AI_DEFAULT_MODEL; continue; }
+    lastErr = aiErrorText(res.status, body, what);
+    if ((res.status === 429 || res.status === 529 || res.status >= 500) && ++busy < 3) { await wait(res.status === 429 ? 3000 : 1500 * busy); continue; }
+    break;
+  }
+  throw new Error(lastErr || aiErrorText(529, null, what));
+}
+
 /* ---------------- pictures: shrink before saving (Firestore allows at most 1 MB per record) ---------------- */
 export async function compressImage(file, maxSide, quality, maxChars) {
   const url = URL.createObjectURL(file);
   try {
-    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("This file is not a picture that can be opened")); i.src = url; });
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error(/heic|heif/i.test(file.type + file.name) ? "This iPhone photo (HEIC) cannot be opened here. Take a screenshot of it, or set the iPhone camera to \"Most Compatible\" and try again." : "This file is not a picture that can be opened")); i.src = url; });
     let side = maxSide, q = quality, out = "";
     for (let k = 0; k < 8; k++) {
       const sc = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
@@ -526,13 +589,19 @@ export function initEnquiry(ctx) {
 
   /* ---------------- 📷 fill the form from a photo of the memo (Claude AI reads the handwriting) ---------------- */
   async function aiCfg() {
-    if (V.ai) return V.ai; // "off" is not remembered: when the developer turns it on, it works without reloading
-    try { const a = await getDoc(D("aiConfig", "main")); V.ai = a.exists() ? a.data() : null; } catch (e) { V.ai = null; }
+    // read again after a minute, so a new key or model from the developer works without reloading
+    if (V.ai && Date.now() - (V.aiAt || 0) < 60000) return V.ai;
+    try { const a = await getDoc(D("aiConfig", "main")); V.ai = a.exists() ? a.data() : null; V.aiAt = Date.now(); } catch (e) { V.ai = null; }
     return V.ai;
   }
-  async function readMemo(dataUrl) {
+  const mediaOf = (dataUrl) => (String(dataUrl).match(/^data:(image\/[a-z+]+);/i) || [])[1] || "image/jpeg";
+  async function needKey(what) {
     const cfg = await aiCfg();
-    if (!cfg || !cfg.key) throw new Error(isAdmin() ? "Photo reading is not turned on yet. Contact the developer to turn it on." : "Photo reading is not turned on yet. Ask the owner.");
+    if (!cfg || !cfg.key) throw new Error(isAdmin() ? `${what} is not turned on yet. Contact the developer to turn it on.` : `${what} is not turned on yet. Ask the owner.`);
+    return cfg;
+  }
+  async function readMemo(dataUrl) {
+    const cfg = await needKey("Photo reading");
     const stock = st().inventory.map((i) => i.name).filter(Boolean).slice(0, 400);
     const prompt = 'This is a photo of a handwritten "ESTIMATE - MEMO" enquiry slip from an Indian tiles, ceramics, sanitaryware and hardware showroom. ' +
       "Read every field. Correct spelling mistakes in people's names, places and product words (for example \"Ramsh Patl\" becomes \"Ramesh Patil\", \"wall tils\" becomes \"wall tiles\"). " +
@@ -542,66 +611,33 @@ export function initEnquiry(ctx) {
       (stock.length ? "Products in our stock (use these exact names when a requirement clearly means one of them): " + stock.join("; ") + "\n" : "") +
       'Reply with ONLY this JSON, no other text:\n{"customerName":"","mobile":"","date":"DD/MM/YYYY","time":"HH:MM","address":"","mistriName":"","mistriMobile":"","artName":"","artMobile":"","salesman":"",' +
       '"requirements":[{"item":"","qty":"","price":""}],"notes":""}';
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": cfg.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-      body: JSON.stringify({ model: cfg.model || "claude-sonnet-5-5", max_tokens: 1500, messages: [{ role: "user", content: [
-        { type: "image", source: { type: "base64", media_type: "image/jpeg", data: dataUrl.split(",")[1] } }, { type: "text", text: prompt }] }] })
-    });
-    if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error("The AI could not read the photo: " + ((err.error && err.error.message) || "error " + res.status)); }
-    const data = await res.json();
-    return (data.content || []).map((b) => b.text || "").join("");
+    const r = await claudeCall(cfg, [{ type: "image", source: { type: "base64", media_type: mediaOf(dataUrl), data: dataUrl.split(",")[1] } }, { type: "text", text: prompt }], 1500, "the photo");
+    return r.text;
   }
   // read any photo with Claude AI (same saved key as the memo scan). Used by "Add items from a photo" and "Bill from a Tally photo".
   // Returns the parsed JSON object the prompt asks for.
   async function readPhoto(dataUrl, prompt, maxTokens) {
-    const cfg = await aiCfg();
-    if (!cfg || !cfg.key) throw new Error(isAdmin() ? "Photo reading is not turned on yet. Contact the developer to turn it on." : "Photo reading is not turned on yet. Ask the owner.");
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": cfg.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-      body: JSON.stringify({ model: cfg.model || "claude-sonnet-5-5", max_tokens: maxTokens || 4000, messages: [{ role: "user", content: [
-        { type: "image", source: { type: "base64", media_type: "image/jpeg", data: dataUrl.split(",")[1] } }, { type: "text", text: prompt }] }] })
-    });
-    if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error("The AI could not read the photo: " + ((err.error && err.error.message) || "error " + res.status)); }
-    const data = await res.json();
-    const text = (data.content || []).map((b) => b.text || "").join("");
-    const a = text.indexOf("{"), b = text.lastIndexOf("}");
-    if (a < 0 || b < a) throw new Error("Could not read the photo. Take a clear, straight photo in good light and try again.");
-    try { return JSON.parse(text.slice(a, b + 1)); } catch (e) { throw new Error("Could not read the photo. Take a clear, straight photo in good light and try again."); }
+    const cfg = await needKey("Photo reading");
+    const r = await claudeCall(cfg, [{ type: "image", source: { type: "base64", media_type: mediaOf(dataUrl), data: dataUrl.split(",")[1] } }, { type: "text", text: prompt }], maxTokens || 4000, "the photo");
+    const o = aiParseJSON(r.text);
+    if (!o) throw new Error("Could not read the photo. Take a clear, straight photo in good light and try again.");
+    return o;
   }
   // read a PDF (bill, challan, price list or stock list; typed or scanned) with Claude AI. Returns the parsed JSON.
   async function readPdf(base64, prompt, maxTokens) {
-    const cfg = await aiCfg();
-    if (!cfg || !cfg.key) throw new Error(isAdmin() ? "PDF reading with AI is not turned on yet. Contact the developer to turn it on." : "PDF reading with AI is not turned on yet. Ask the owner.");
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": cfg.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-      body: JSON.stringify({ model: cfg.model || "claude-sonnet-5-5", max_tokens: maxTokens || 8000, messages: [{ role: "user", content: [
-        { type: "document", source: { type: "base64", media_type: "application/pdf", data: base64 } }, { type: "text", text: prompt }] }] })
-    });
-    if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error("The AI could not read the PDF: " + ((err.error && err.error.message) || "error " + res.status)); }
-    const data = await res.json();
-    const text = (data.content || []).map((b) => b.text || "").join("");
-    const a = text.indexOf("{"), b = text.lastIndexOf("}");
-    if (a < 0 || b < a) throw new Error("No products could be read from this PDF.");
-    try { return JSON.parse(text.slice(a, b + 1)); } catch (e) { throw new Error("The PDF has too many lines to read at once. Split it into smaller PDFs and try again."); }
+    const cfg = await needKey("PDF reading with AI");
+    const r = await claudeCall(cfg, [{ type: "document", source: { type: "base64", media_type: "application/pdf", data: base64 } }, { type: "text", text: prompt }], maxTokens || 8000, "the PDF");
+    const o = aiParseJSON(r.text);
+    if (!o) throw new Error("No products could be read from this PDF.");
+    return o;
   }
   // text only (Marketing Studio: AI writer, AI poster plan, design advice). Returns the parsed JSON.
   async function aiJSON(prompt, maxTokens) {
-    const cfg = await aiCfg();
-    if (!cfg || !cfg.key) throw new Error("AI is not turned on yet. Contact the developer to turn it on.");
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": cfg.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-      body: JSON.stringify({ model: cfg.model || "claude-sonnet-5-5", max_tokens: maxTokens || 1500, messages: [{ role: "user", content: [{ type: "text", text: prompt }] }] })
-    });
-    if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error("AI: " + ((err.error && err.error.message) || "error " + res.status)); }
-    const data = await res.json();
-    const text = (data.content || []).map((b) => b.text || "").join("");
-    const a = text.indexOf("{"), b = text.lastIndexOf("}");
-    if (a < 0 || b < a) throw new Error("The AI answer could not be read. Try again.");
-    try { return JSON.parse(text.slice(a, b + 1)); } catch (e) { throw new Error("The AI answer could not be read. Try again."); }
+    const cfg = await needKey("AI");
+    const r = await claudeCall(cfg, [{ type: "text", text: prompt }], maxTokens || 1500, "the request");
+    const o = aiParseJSON(r.text);
+    if (!o) throw new Error("The AI answer could not be read. Try again.");
+    return o;
   }
   const aiOn = async () => { const c = await aiCfg(); return !!(c && c.key); };
   // FREE reader: Tesseract (open source, runs on the phone itself, no key and no cost)
@@ -647,10 +683,19 @@ export function initEnquiry(ctx) {
       const img = await compressImage(file, 1600, 0.85, 4000000);
       const cfg = await aiCfg();
       let p;
+      let aiErr = "";
       if (cfg && cfg.key) {
         status("Reading with Claude AI…");
-        p = eqScanPatch(await readMemo(img), st().inventory);
-      } else {
+        try { p = eqScanPatch(await readMemo(img), st().inventory); }
+        catch (e) { aiErr = e.message; console.warn(e); }
+      }
+      if (aiErr) {
+        // Claude could not read it (no credit, no internet, key problem): use the free reader on the phone instead
+        loading(false);
+        toast(aiErr + " Using the free reader instead.");
+        status("Getting the reader ready (first time can take a minute)…");
+        p = eqOcrPatch(await readMemoFree(await forOcr(img)), st().inventory);
+      } else if (!(cfg && cfg.key)) {
         loading(false); // the free reader shows its own progress
         status("Getting the reader ready (first time can take a minute)…");
         p = eqOcrPatch(await readMemoFree(await forOcr(img)), st().inventory);

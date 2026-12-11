@@ -13,14 +13,14 @@ import {
   getFirestore, collection, doc, addDoc, setDoc, getDoc, updateDoc, deleteDoc,
   getDocs, query, where, orderBy, serverTimestamp, onSnapshot, runTransaction, writeBatch, deleteField
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import { initSuite } from "./suite.js?v=20261211-1";
-import { initEnquiry, compressImage } from "./enquiry.js?v=20261211-1";
-import { initI18n } from "./i18n.js?v=20261211-1";
-import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261211-1";
-import { initMarketing } from "./marketing.js?v=20261211-1";
-import { initUI, stockStatus } from "./ui.js?v=20261211-1";
-import { initStudio } from "./studio.js?v=20261211-1";
-import { pdfItems } from "./pdfstock.js?v=20261211-1";
+import { initSuite } from "./suite.js?v=20261211-2";
+import { initEnquiry, compressImage, claudeCall, AI_DEFAULT_MODEL } from "./enquiry.js?v=20261211-2";
+import { initI18n } from "./i18n.js?v=20261211-2";
+import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261211-2";
+import { initMarketing } from "./marketing.js?v=20261211-2";
+import { initUI, stockStatus } from "./ui.js?v=20261211-2";
+import { initStudio } from "./studio.js?v=20261211-2";
+import { pdfItems } from "./pdfstock.js?v=20261211-2";
 
 const firebaseConfig = {
   apiKey: "AIzaSyA5T82D_9QzJZjCRS7_xU47TQJ9a8RKpOo",
@@ -2845,6 +2845,7 @@ function renderDevData() {
       <div class="dev-ai-row"><input id="devAiKeyAll" type="password" autocomplete="off" placeholder="Anthropic API key (sk-ant-...)">
         <input id="devAiModelAll" placeholder="Model (empty = claude-sonnet-5-5)">
         <button class="btn btn-primary" onclick="devSaveAi('ALL')">Save for all companies</button>
+        <button class="btn btn-ghost" onclick="devTestAi('ALL')">🧪 Test key</button>
         <button class="btn btn-danger" onclick="devRemoveAi('ALL')">Turn off for all</button></div></div>`;
   $("devBody").innerHTML = allBox + (devCompanies.length ? devCompanies.map((c) => `
     <div class="task-card" style="flex-direction:column; align-items:stretch; background:rgba(255,255,255,0.95); text-align:left">
@@ -2863,6 +2864,7 @@ function renderDevData() {
         <div class="dev-ai-row"><input id="devAiKey_${escapeHTML(c.id)}" type="password" autocomplete="off" placeholder="${c.ai ? "New key (empty = keep the saved one)" : "Anthropic API key (sk-ant-...)"}">
           <input id="devAiModel_${escapeHTML(c.id)}" placeholder="Model (empty = claude-sonnet-5-5)" value="${c.ai ? escapeHTML(c.ai.model) : ""}">
           <button class="btn btn-primary sm" onclick="devSaveAi('${escapeHTML(c.id)}')">Save</button>
+          ${c.ai ? `<button class="btn btn-ghost sm" onclick="devTestAi('${escapeHTML(c.id)}')">🧪 Test</button>` : ""}
           ${c.ai ? `<button class="btn btn-danger sm" onclick="devRemoveAi('${escapeHTML(c.id)}')">Turn off</button>` : ""}</div></div></div>`).join("") : "<p>No companies exist.</p>");
 }
 
@@ -2879,6 +2881,20 @@ window.devSaveAi = async (id) => {
     toast(all ? "Photo reading is on for all companies" : "Photo reading saved");
     await loadDevData();
   } catch (err) { console.error(err); toast(err.code === "permission-denied" ? "Publish the latest firestore.rules in Firebase first" : "Could not save: " + err.message); }
+  finally { loading(false); }
+};
+// 🧪 try the key (typed or saved) with a tiny request and say plainly whether photo reading will work
+window.devTestAi = async (id) => {
+  const all = id === "ALL", typedKey = normalizeString($(all ? "devAiKeyAll" : "devAiKey_" + id)?.value), typedModel = normalizeString($(all ? "devAiModelAll" : "devAiModel_" + id)?.value);
+  let cfg = typedKey ? { key: typedKey, model: typedModel } : null;
+  if (!cfg && !all) { const c = devCompanies.find((x) => x.id === id); if (c && c.ai) { const a = await getDoc(doc(db, "companies", id, "aiConfig", "main")); if (a.exists()) cfg = { ...a.data(), model: typedModel || a.data().model }; } }
+  if (!cfg || !cfg.key) return toast("Paste the API key first, then press Test");
+  try {
+    loading(true);
+    const r = await claudeCall(cfg, [{ type: "text", text: 'Reply with only this JSON: {"ok":true}' }], 50, "the test");
+    const used = r.model, asked = (cfg.model || "").trim() || AI_DEFAULT_MODEL;
+    toast(used === asked ? `✅ The key works (model ${used}). Photo reading is ready.` : `✅ The key works, but the model "${asked}" was not found, so ${used} was used. Clear the model box and save.`);
+  } catch (err) { toast("❌ " + err.message); }
   finally { loading(false); }
 };
 window.devRemoveAi = async (id) => {

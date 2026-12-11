@@ -7140,6 +7140,110 @@ const DICT = {
 "कोड सुझाएं",
 "कोड सुचवा"
 ],
+"The AI could not be reached. Check the internet connection and try again.": [
+"AI तक पहुँच नहीं हो सकी। इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।",
+"AI पर्यंत पोहोचता आले नाही. इंटरनेट कनेक्शन तपासा आणि पुन्हा प्रयत्न करा."
+],
+"The photo-reading key is not valid any more. The developer must save a new key in the developer console.": [
+"फोटो पढ़ने की key अब मान्य नहीं है। डेवलपर को डेवलपर कंसोल में नई key सेव करनी होगी।",
+"फोटो वाचनाची key आता वैध नाही. डेव्हलपरने डेव्हलपर कन्सोलमध्ये नवीन key सेव्ह करावी."
+],
+"The photo-reading key is not allowed to do this. The developer must check the key in the developer console.": [
+"फोटो पढ़ने की key को यह करने की अनुमति नहीं है। डेवलपर को डेवलपर कंसोल में key जाँचनी होगी।",
+"फोटो वाचनाच्या key ला हे करण्याची परवानगी नाही. डेव्हलपरने डेव्हलपर कन्सोलमध्ये key तपासावी."
+],
+"The AI account has run out of credit. The developer must add credit at console.anthropic.com.": [
+"AI खाते का क्रेडिट खत्म हो गया है। डेवलपर को console.anthropic.com पर क्रेडिट जोड़ना होगा।",
+"AI खात्यातील क्रेडिट संपले आहे. डेव्हलपरने console.anthropic.com वर क्रेडिट जोडावे."
+],
+"{} is too large for the AI. Take it again, a little further away, or split the PDF.": [
+"{} AI के लिए बहुत बड़ा है। थोड़ा दूर से फिर से लें, या PDF को हिस्सों में बाँटें।",
+"{} AI साठी खूप मोठे आहे. थोडे दूरून पुन्हा घ्या, किंवा PDF चे भाग करा."
+],
+"The AI could not open {}. Take a fresh photo (JPG or PNG) and try again.": [
+"AI {} नहीं खोल सका। नया फोटो (JPG या PNG) लें और फिर से कोशिश करें।",
+"AI ला {} उघडता आले नाही. नवीन फोटो (JPG किंवा PNG) घ्या आणि पुन्हा प्रयत्न करा."
+],
+"Too many requests at once. Wait a minute and try again.": [
+"एक साथ बहुत सारे अनुरोध। एक मिनट रुकें और फिर से कोशिश करें।",
+"एकाच वेळी खूप विनंत्या. एक मिनिट थांबा आणि पुन्हा प्रयत्न करा."
+],
+"The AI service is busy right now. Try again in a minute.": [
+"AI सेवा अभी व्यस्त है। एक मिनट बाद फिर से कोशिश करें।",
+"AI सेवा सध्या व्यस्त आहे. एका मिनिटाने पुन्हा प्रयत्न करा."
+],
+"The AI could not read {}: {}": [
+"AI {1} नहीं पढ़ सका: {2}",
+"AI ला {1} वाचता आले नाही: {2}"
+],
+"The AI answer could not be read. Try again.": [
+"AI का जवाब पढ़ा नहीं जा सका। फिर से कोशिश करें।",
+"AI चे उत्तर वाचता आले नाही. पुन्हा प्रयत्न करा."
+],
+"This iPhone photo (HEIC) cannot be opened here. Take a screenshot of it, or set the iPhone camera to \"Most Compatible\" and try again.": [
+"यह iPhone फोटो (HEIC) यहाँ नहीं खुल सकता। इसका स्क्रीनशॉट लें, या iPhone कैमरा को \"Most Compatible\" पर रखें और फिर से कोशिश करें।",
+"हा iPhone फोटो (HEIC) इथे उघडत नाही. त्याचा स्क्रीनशॉट घ्या, किंवा iPhone कॅमेरा \"Most Compatible\" वर ठेवा आणि पुन्हा प्रयत्न करा."
+],
+"{} Using the free reader instead.": [
+"{} इसकी जगह मुफ़्त रीडर से पढ़ रहे हैं।",
+"{} त्याऐवजी मोफत रीडरने वाचत आहोत."
+],
+"{} is not turned on yet. Contact the developer to turn it on.": [
+"{} अभी चालू नहीं है। चालू करवाने के लिए डेवलपर से संपर्क करें।",
+"{} अजून चालू नाही. चालू करण्यासाठी डेव्हलपरशी संपर्क करा."
+],
+"{} is not turned on yet. Ask the owner.": [
+"{} अभी चालू नहीं है। मालिक से पूछें।",
+"{} अजून चालू नाही. मालकाला विचारा."
+],
+"Paste the API key first, then press Test": [
+"पहले API key पेस्ट करें, फिर Test दबाएँ",
+"आधी API key पेस्ट करा, मग Test दाबा"
+],
+"Test key": [
+"key जाँचें",
+"key तपासा"
+],
+"Test": [
+"जाँचें",
+"तपासा"
+],
+"The key works (model {}). Photo reading is ready.": [
+"key काम कर रही है (मॉडल {})। फोटो पढ़ना तैयार है।",
+"key चालते आहे (मॉडेल {}). फोटो वाचन तयार आहे."
+],
+"The key works, but the model \"{}\" was not found, so {} was used. Clear the model box and save.": [
+"key काम कर रही है, पर मॉडल \"{1}\" नहीं मिला, इसलिए {2} इस्तेमाल हुआ। मॉडल वाला खाना खाली करके सेव करें।",
+"key चालते, पण मॉडेल \"{1}\" सापडले नाही, म्हणून {2} वापरले. मॉडेलचा रकाना रिकामा करून सेव्ह करा."
+],
+"the photo": [
+"फोटो",
+"फोटो"
+],
+"The photo": [
+"फोटो",
+"फोटो"
+],
+"the PDF": [
+"PDF",
+"PDF"
+],
+"The PDF": [
+"PDF",
+"PDF"
+],
+"the request": [
+"अनुरोध",
+"विनंती"
+],
+"Photo reading": [
+"फोटो पढ़ना",
+"फोटो वाचन"
+],
+"PDF reading with AI": [
+"AI से PDF पढ़ना",
+"AI ने PDF वाचन"
+],
 };
 
 /* <i18npure> */
@@ -7175,14 +7279,15 @@ function translate(text, lang) {
   if (!core) return text;
   let v = look(core, lang);
   // the translation already ends with the same "..." / "." as the screen text: do not add it twice
-  if (v !== null) return pre + v + (post.trim() && v.endsWith(post.trim()) ? post.slice(0, post.length - post.trimStart().length) : post);
+  // (Hindi ends a sentence with "।", so a "." after it is not added either)
+  if (v !== null) { const pt = post.trim(); return pre + v + (pt && (v.endsWith(pt) || (pt === "." && v.endsWith("।"))) ? post.slice(0, post.length - post.trimStart().length) : post); }
   // "(automatic)"  ->  the brackets are kept around the translation
   if (pre.endsWith("(") && core.endsWith(")")) { const t = look(core.slice(0, -1), lang); if (t) return pre + t + ")" + post; }
   if (core.includes(" · ")) { const parts = core.split(" · ").map((x) => translate(x, lang)); if (parts.join(" · ") !== core) return pre + parts.join(" · ") + post; }
   // fill-in-the-blank keys:  "Task for {}",  "You are about {} m away ..."   ({1} {2} in a translation = other word order)
   for (const [re, val] of TEMPLATES) {
     const mm = core.match(re);
-    if (mm) { let i = 0; const out = val[IDX[lang]].replace(/\{(\d?)\}/g, (_, n) => { const k = n ? +n : ++i; return mm[k] !== undefined ? mm[k] : ""; }); return pre + out + post; }
+    if (mm) { let i = 0; const out = val[IDX[lang]].replace(/\{(\d?)\}/g, (_, n) => { const k = n ? +n : ++i; return mm[k] === undefined ? "" : mm[k].includes(" ") ? (look(mm[k], lang) || mm[k]) : mm[k]; }); const pt = post.trim(); return pre + out + (pt && (out.endsWith(pt) || (pt === "." && out.endsWith("।"))) ? post.slice(0, post.length - post.trimStart().length) : post); }
   }
   for (const p of PREFIXES) {
     if (core === p || core.startsWith(p + " ")) { const t = look(p, lang); if (t) return pre + t + core.slice(p.length) + post; }
