@@ -1429,3 +1429,10 @@ body:has(#formModal.open) #toast { pointer-events: none; }
     .inv-table td[data-l="Price"], .inv-table td[data-l="Total Value"] { white-space: normal; overflow-wrap: anywhere; }
     .inv-table td[data-l="Status"] { grid-column: 1 / -1; white-space: normal; }
 }
+
+/* 📤 stock out from a photo */
+.pick-photo { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+.pick-photo .btn { flex: 1 1 auto; }
+.out-avail { font-size: .85em; color: var(--muted, #64748b); }
+.out-avail.bad { color: #dc2626; font-weight: 600; }
+.scan-row.need { border-color: #f59e0b; }

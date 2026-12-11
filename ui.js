@@ -5,7 +5,7 @@
 // No business logic lives here: every action calls the existing functions.
 // =====================================================================
 
-import { initTheme } from "./theme.js?v=20261211-3";
+import { initTheme } from "./theme.js?v=20261211-4";
 /* <uipure> */
 const DAYMS = 86400000;
 export const isIn = (a) => /^STOCK IN/.test(a || "");
@@ -296,6 +296,8 @@ export function initUI(ctx) {
     if (kind === "enquiry") return open(() => { EQ.open(); if (EQ.newForm) EQ.newForm(); });
     if (kind === "tile") return SH.openCalc();
     pickItem({ in: "Stock In – choose the product", out: "Stock Out – choose the product", hold: "Hold / Release – choose the product" }[kind] || "Choose the product");
+    // Stock Out: a whole bill can also be read from a photo
+    const ph = $("pickOutPhoto"); if (ph) ph.classList.toggle("hidden", kind !== "out");
   }
   function pickItem(title) {
     $("pickTitle").innerText = title;
@@ -365,7 +367,7 @@ export function initUI(ctx) {
     $("txSum").innerHTML = `<span class="chip">Records: ${num(list.length)}</span><span class="chip chip-green">In: ${num(inQ)}</span><span class="chip chip-red">Out: ${num(outQ)}</span>`;
     el.innerHTML = shown.length ? shown.map((h) => {
       const tone = isIn(h.action) ? "st-ok" : isOut(h.action) ? "st-low" : /HOLD|RELEASE/.test(h.action) ? "st-hold" : "st-info";
-      return `<tr><td data-l="Time">${h.ms ? fmtDT(new Date(h.ms)) : ""}</td><td data-l="User" class="notr">${esc(h.user || "")}</td><td data-l="Action"><span class="st ${tone}">${esc(h.action || "")}</span></td>
+      return `<tr><td data-l="Time">${h.ms ? fmtDT(new Date(h.ms)) : ""}</td><td data-l="User" class="notr">${esc(h.user || "")}</td><td data-l="Action"><span class="st ${tone}">${esc(h.action || "")}</span>${h.note ? `<div class="hint notr">${esc(h.note)}</div>` : ""}</td>
         <td data-l="Item" class="notr">${esc(h.item || "")}</td><td data-l="Qty"><b>${esc(h.qty ?? "")}</b></td></tr>`; }).join("")
       : `<tr><td colspan="5" class="hint">No transactions match.</td></tr>`;
     if (list.length > 300) el.innerHTML += `<tr><td colspan="5" class="hint">Showing the latest 300 – export to Excel for all ${num(list.length)}.</td></tr>`;

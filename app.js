@@ -13,14 +13,14 @@ import {
   getFirestore, collection, doc, addDoc, setDoc, getDoc, updateDoc, deleteDoc,
   getDocs, query, where, orderBy, serverTimestamp, onSnapshot, runTransaction, writeBatch, deleteField
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import { initSuite } from "./suite.js?v=20261211-3";
-import { initEnquiry, compressImage, claudeCall, AI_DEFAULT_MODEL } from "./enquiry.js?v=20261211-3";
-import { initI18n } from "./i18n.js?v=20261211-3";
-import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261211-3";
-import { initMarketing } from "./marketing.js?v=20261211-3";
-import { initUI, stockStatus } from "./ui.js?v=20261211-3";
-import { initStudio } from "./studio.js?v=20261211-3";
-import { pdfItems } from "./pdfstock.js?v=20261211-3";
+import { initSuite } from "./suite.js?v=20261211-4";
+import { initEnquiry, compressImage, claudeCall, AI_DEFAULT_MODEL } from "./enquiry.js?v=20261211-4";
+import { initI18n } from "./i18n.js?v=20261211-4";
+import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261211-4";
+import { initMarketing } from "./marketing.js?v=20261211-4";
+import { initUI, stockStatus } from "./ui.js?v=20261211-4";
+import { initStudio } from "./studio.js?v=20261211-4";
+import { pdfItems } from "./pdfstock.js?v=20261211-4";
 
 const firebaseConfig = {
   apiKey: "AIzaSyA5T82D_9QzJZjCRS7_xU47TQJ9a8RKpOo",
@@ -194,6 +194,7 @@ function taskBackStep() {
 // windows whose own Close does a little more than hiding the window
 const CLOSE_FN = {
   scanItemsModal: () => { window.closeScanItems(); return true; },
+  outScanModal: () => { window.closeOutScan(); return true; },
   kitModal: () => { if (!window.EQ) return false; window.EQ.closeKit(); return true; },
   aiChatModal: () => { if (!window.SU) return false; window.SU.closeAiChat(); return true; },
   noteModal: () => { if (!window.SH) return false; window.SH.closeNotes(); return true; },
@@ -3179,6 +3180,168 @@ window.saveScanItems = async function () {
     window.closeScanItems();
     toast(`Done: ${added} new product(s) added, ${stocked} product(s) got Stock IN`);
   } catch (err) { console.error(err); toast(err.message + (added + stocked ? ` (${added + stocked} line(s) were saved and removed from this list)` : "")); renderScanRows(); }
+  finally { loading(false); }
+};
+
+/* ---------- 📤 STOCK OUT FROM A PHOTO / PDF ----------
+   Photo or PDF of a sale bill, delivery challan, estimate, gate pass or handwritten slip -> the lines are read ->
+   each line is matched to a product (and shade / batch) -> the person checks everything -> the stock goes out.
+   Every line is a separate checked transaction: a line never takes more than what is in that shade / batch. */
+let outRows = [], outSource = "photo", outNote = "";
+function outPrompt(what) {
+  const stock = inventory.map((i) => i.name + (i.size && i.size !== "-" ? " | " + i.size : "")).slice(0, 400);
+  return what + " is from an Indian shop, showroom or business (tiles, ceramics, sanitaryware, plumbing, hardware or any other goods). It shows goods GOING OUT to a customer: " +
+    "a sale bill / tax invoice, a delivery challan, an estimate, a gate pass, a packing slip or a handwritten list" + (what === "This PDF" ? " (read every page)" : "") + ".\n" +
+    "For each product line give: name (spelling corrected, without the quantity), size (e.g. 600x600, 1 inch; else empty), unit (box, pcs, nos, sqft, kg...; else empty), " +
+    "qty (how many units go out, as a number; 0 if not written), shade (shade / batch / lot number if written, else empty), " +
+    "and stockName: the exact name from our product list below if it is clearly the same product, else empty.\n" +
+    "Copy numbers exactly. Never invent a product or a number. Skip totals, taxes, transport, labour and discount lines.\n" +
+    (stock.length ? "Our product list (name | size): " + stock.join("; ") + "\n" : "") +
+    'Reply with ONLY this JSON: {"customer":"","billNo":"","items":[{"name":"","size":"","unit":"","qty":0,"shade":"","stockName":""}]}';
+}
+// where the stock of a line comes from: "_" = stock without a shade / batch, else the shade / batch id
+function outLotChoices(item) {
+  const sum = lotSummary(item), lots = item.lots || {};
+  const list = Object.entries(lots).filter(([, l]) => (Number(l.qty) || 0) > 0).sort((a, b) => lotLabel(a[1]).localeCompare(lotLabel(b[1])))
+    .map(([id, l]) => ({ id, label: lotLabel(l), avail: Number(l.qty) || 0, lot: l }));
+  if (sum.genQty > 0 || !list.length) list.unshift({ id: "_", label: list.length ? lotLabel({}) : "", avail: sum.genQty, lot: null });
+  return list;
+}
+function outPickLot(row) {
+  const item = inventory.find((i) => i.id === row.match);
+  if (!item) { row.lot = "_"; return; }
+  const ch = outLotChoices(item), sh = scanKey(row.shade);
+  const byShade = sh && ch.find((c) => c.lot && [c.lot.shade, c.lot.batch].some((v) => scanKey(v) === sh));
+  row.lot = (byShade || ch.find((c) => c.avail >= row.qty) || ch[0] || { id: "_" }).id;
+}
+const outAvail = (row) => { const item = inventory.find((i) => i.id === row.match); if (!item) return 0; const c = outLotChoices(item).find((x) => x.id === row.lot); return c ? c.avail : 0; };
+function showOutScan(r, note, source) {
+  outSource = source || "photo";
+  const items = (r && Array.isArray(r.items) ? r.items : []).filter((x) => x && normalizeString(x.name));
+  if (!items.length) return false;
+  outRows = items.map((x) => {
+    const row = { name: normalizeString(x.name), size: normalizeString(x.size), unit: normalizeString(x.unit), qty: Math.max(0, Math.round(Number(x.qty) || 0)),
+      shade: normalizeString(x.shade), stockName: normalizeString(x.stockName) };
+    row.match = scanMatch(row);
+    row.on = !!row.match && row.qty > 0;
+    outPickLot(row);
+    return row;
+  });
+  const cust = normalizeString(r.customer), bill = normalizeString(r.billNo);
+  outNote = [cust && "Customer: " + cust, bill && "Bill no.: " + bill].filter(Boolean).join(" · ");
+  $("outScanInfo").innerText = [outNote, note || ""].filter(Boolean).join(" · ");
+  renderOutRows();
+  $("outScanModal").classList.add("open");
+  return true;
+}
+function outCount() {
+  const n = outRows.filter((r) => r.on).length;
+  $("outScanSaveBtn").innerText = n ? `Take ${n} out of stock` : "Take out of stock";
+  $("outScanSaveBtn").disabled = !n;
+}
+function renderOutRows() {
+  const opts = [...inventory].sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  $("outScanBody").innerHTML = outRows.map((r, k) => {
+    const item = inventory.find((i) => i.id === r.match), ch = item ? outLotChoices(item) : [], avail = outAvail(r), unit = item && item.unit && item.unit !== "-" ? " " + escapeHTML(item.unit) : "";
+    const short = item && r.qty > avail;
+    return `<div class="scan-row ${r.on ? "" : "off"} ${!item ? "need" : ""}">
+    <label class="scan-on"><input type="checkbox" ${r.on ? "checked" : ""} onchange="outSet(${k},'on',this.checked)"></label>
+    <div class="scan-fields">
+      <div class="hint notr">📝 ${escapeHTML(r.name)}${r.size ? " · " + escapeHTML(r.size) : ""}${r.shade ? " · " + escapeHTML(r.shade) : ""}${r.unit ? " · " + escapeHTML(r.unit) : ""}</div>
+      <select onchange="outSet(${k},'match',this.value)" title="The product in your stock">
+        <option value="">⚠️ Choose the product</option>${opts.map((i) => `<option value="${escapeHTML(i.id)}" ${r.match === i.id ? "selected" : ""}>📦 ${escapeHTML(i.name)}${i.size && i.size !== "-" ? " " + escapeHTML(i.size) : ""} (stock ${Number(i.qty) || 0})</option>`).join("")}</select>
+      <div class="scan-grid">
+        ${ch.length > 1 || (ch[0] && ch[0].lot) ? `<label class="fld s2"><span>Shade / batch</span><select onchange="outSet(${k},'lot',this.value)">${ch.map((c) => `<option value="${escapeHTML(c.id)}" ${c.id === r.lot ? "selected" : ""}>${escapeHTML(c.label)} (${c.avail})</option>`).join("")}</select></label>` : ""}
+        <label class="fld"><span>Stock OUT qty</span><input type="number" min="0" step="1" value="${r.qty}" oninput="outSet(${k},'qty',this.value)"></label>
+      </div>
+      <div class="out-avail ${short ? "bad" : ""}">${!item ? "Not found in your stock. Choose the product, or untick this line." : short ? `Only ${avail}${unit} in stock here. Choose another shade / batch or a smaller quantity.` : `In stock: ${avail}${unit} → after: ${avail - r.qty}${unit}`}</div>
+    </div></div>`; }).join("");
+  outCount();
+}
+window.outSet = (k, f, v) => {
+  const r = outRows[k]; if (!r) return;
+  if (f === "on") r.on = !!v;
+  else if (f === "qty") { r.qty = Math.max(0, Math.round(Number(v) || 0)); const el = $("outScanBody").children[k]; if (el) { const a = outAvail(r), it = inventory.find((i) => i.id === r.match), u = it && it.unit && it.unit !== "-" ? " " + it.unit : "", d = el.querySelector(".out-avail");
+    if (d && it) { d.classList.toggle("bad", r.qty > a); d.innerText = r.qty > a ? `Only ${a}${u} in stock here. Choose another shade / batch or a smaller quantity.` : `In stock: ${a}${u} → after: ${a - r.qty}${u}`; } } return outCount(); }
+  else if (f === "match") { r.match = v; if (v) { r.on = true; outPickLot(r); } else r.on = false; }
+  else r[f] = v;
+  renderOutRows();
+};
+window.closeOutScan = () => { $("outScanModal").classList.remove("open"); outRows = []; };
+window.outScanPhoto = async function (input) {
+  const file = input.files && input.files[0];
+  input.value = "";
+  if (!file) return;
+  try {
+    loading(true);
+    const img = await compressImage(file, 1600, 0.85, 4000000);
+    const r = await enquiry.readPhoto(img, outPrompt("This photo"), 4000);
+    if (!showOutScan(r)) toast("No products could be read. Take a clear, straight photo in good light and try again.");
+  } catch (err) { console.error(err); toast(err.message); }
+  finally { loading(false); }
+};
+window.outScanPdf = async function (input) {
+  const file = input.files && input.files[0];
+  input.value = "";
+  if (!file) return;
+  if (!/pdf/i.test(file.type) && !/\.pdf$/i.test(file.name)) return toast("Choose a PDF file.");
+  if (file.size > 15 * 1024 * 1024) return toast("This PDF is too big. Use a PDF under 15 MB, or split it into parts.");
+  try {
+    loading(true);
+    if (await enquiry.aiOn()) {
+      const r = await enquiry.readPdf(await fileBase64(file), outPrompt("This PDF"), 8000);
+      if (!showOutScan(r, "📄 " + file.name, "PDF")) toast("No products could be read from this PDF.");
+      return;
+    }
+    const r = await pdfItems(file);
+    if (r.scanned) return toast("This PDF is a scanned picture with no text inside. Upload a PDF made by your billing software, or take a photo instead.");
+    if (!showOutScan({ items: r.items }, `📄 ${file.name} · ${r.items.length} lines read. Please check every line.`, "PDF")) toast("No product lines were found in this PDF. It needs a table with the product name and quantity or rate.");
+  } catch (err) { console.error(err); toast(err.message); }
+  finally { loading(false); }
+};
+window.saveOutScan = async function () {
+  const rows = outRows.filter((r) => r.on);
+  if (!rows.length) return toast("Tick at least one line");
+  if (rows.some((r) => !r.match)) return toast("Choose the product for every ticked line, or untick it");
+  if (rows.some((r) => !(r.qty > 0))) return toast("Enter a valid whole-number quantity");
+  // the same shade of the same product on two lines: check the total
+  const need = {};
+  rows.forEach((r) => { const k = r.match + "|" + r.lot; need[k] = (need[k] || 0) + r.qty; });
+  const over = rows.find((r) => need[r.match + "|" + r.lot] > outAvail(r));
+  if (over) { const it = inventory.find((i) => i.id === over.match); return toast(`Not enough stock for ${it ? it.name : over.name}: only ${outAvail(over)} there`); }
+  const lines = rows.map((r) => { const it = inventory.find((i) => i.id === r.match), c = outLotChoices(it).find((x) => x.id === r.lot);
+    return `• ${it.name}${it.size && it.size !== "-" ? " " + it.size : ""}${c && c.lot ? " [" + lotLabel(c.lot) + "]" : ""}: ${r.qty}${it.unit && it.unit !== "-" ? " " + it.unit : ""}`; });
+  if (!(await askConfirm(`Take these ${rows.length} line(s) out of stock?\n${lines.join("\n")}`))) return;
+  const user = displayName || contactOf(currentUser) || "Unknown";
+  let done = 0;
+  try {
+    loading(true);
+    for (const r of rows) {
+      const ref = doc(db, "companies", companyID, "inventory", r.match);
+      let ev = null;
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(ref);
+        if (!snap.exists()) throw new Error("A product you chose no longer exists. Choose again");
+        const d = snap.data(), lots = JSON.parse(JSON.stringify(d.lots || {})), sum = lotSummary({ ...d, lots });
+        let lot = null, lotText = "";
+        if (r.lot !== "_") { lot = lots[r.lot]; if (!lot) throw new Error("This shade / batch no longer exists. Choose again"); lot.qty = Number(lot.qty) || 0; lotText = " [" + lotLabel(lot, true) + "]"; }
+        const avail = lot ? lot.qty : sum.genQty;
+        if (avail < r.qty) throw new Error(`Only ${avail} of ${d.name}${lot ? " in " + lotLabel(lot) : ""} in stock now`);
+        const before = Number(d.qty) || 0, after = before - r.qty;
+        if (lot) lot.qty -= r.qty;
+        Object.keys(lots).forEach((k) => { if ((Number(lots[k].qty) || 0) <= 0 && (Number(lots[k].hold) || 0) <= 0 && !lots[k].keep && !lots[k].photo) delete lots[k]; });
+        tx.update(ref, { qty: after, hold: Number(d.hold) || 0, broken: Number(d.broken) || 0, lots, lastOutAt: Date.now() });
+        tx.set(doc(collection(db, "companies", companyID, "history")), {
+          action: `STOCK OUT (${outSource})` + lotText, qty: r.qty, item: d.name, itemId: r.match, user, time: serverTimestamp(), ...(outNote ? { note: outNote } : {})
+        });
+        ev = [d.name, before, after, d.minQty];
+      });
+      if (ev) stockEvent(r.match, ev[0], ev[1], ev[2], ev[3]);
+      done++; outRows = outRows.filter((x) => x !== r);
+    }
+    window.closeOutScan();
+    toast(`Done: ${done} line(s) taken out of stock`);
+  } catch (err) { console.error(err); toast(err.message + (done ? ` (${done} line(s) were saved and removed from this list)` : "")); renderOutRows(); }
   finally { loading(false); }
 };
 
