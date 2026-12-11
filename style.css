@@ -1400,3 +1400,32 @@ body:has(#confirmModal.open) #alertStack, body:has(#promptModal.open) #alertStac
 #confirmText.multi::first-line { font-weight: 800; font-size: 1.08rem; }
 body:has(#stDialog:not(.hidden)) #alertStack, body:has(#formModal.open) #alertStack { visibility: hidden; }
 body:has(#formModal.open) #toast { pointer-events: none; }
+
+/* ===== long names, categories and size / unit wrap inside their own column ===== */
+.prod-cell > div { min-width: 0; }
+.prod-cell strong, .inv-table td { overflow-wrap: anywhere; word-break: normal; }
+.badge-cat { display: inline-block; max-width: 100%; white-space: normal; overflow-wrap: break-word; line-height: 1.3; text-align: left; border-radius: 10px; }
+.inv-table td[data-l="Product"] { min-width: 210px; max-width: 330px; }
+.inv-table td[data-l="Category"] { min-width: 100px; max-width: 150px; }
+.inv-table td[data-l="Size / Unit"] { min-width: 110px; max-width: 150px; line-height: 1.35; overflow-wrap: break-word; }
+/* narrower screens: tighter cells */
+@media (min-width: 721px) and (max-width: 1500px) {
+    .inv-table th, .inv-table td { padding-left: 9px; padding-right: 9px; }
+}
+.inv-table td.num, .inv-table td[data-l="Status"], .inv-table td[data-l="Action"] { white-space: nowrap; }
+@media (max-width: 720px) {
+    /* phone cards: category and size / unit get a full row each; all text wraps inside the card */
+    .ptable td { overflow-wrap: anywhere; }
+    .inv-table td[data-l="Product"], .inv-table td[data-l="Category"], .inv-table td[data-l="Size / Unit"] { max-width: none; min-width: 0; }
+    .inv-table td[data-l="Category"], .inv-table td[data-l="Size / Unit"] { grid-column: 1 / -1; }
+    /* numbers never break in the middle; the money columns get more room */
+    .inv-table td.num { overflow-wrap: normal; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    /* 6 small columns: Available / Hold / Broken take 2 each, Price and Total Value 3 each */
+    .inv-table tr { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .inv-table td[data-l="Available"], .inv-table td[data-l="Hold"], .inv-table td[data-l="Broken"] { grid-column: span 2; }
+    .inv-table td[data-l="Price"], .inv-table td[data-l="Total Value"] { grid-column: span 3; }
+    .inv-table td[data-l="Total Value"] b { font-size: clamp(.82rem, 3.6vw, 1rem); }
+    /* only a very large amount may wrap, and then inside its own box */
+    .inv-table td[data-l="Price"], .inv-table td[data-l="Total Value"] { white-space: normal; overflow-wrap: anywhere; }
+    .inv-table td[data-l="Status"] { grid-column: 1 / -1; white-space: normal; }
+}
