@@ -873,8 +873,34 @@ export function initSuite(ctx) {
     try {
       loading(true);
       const img = await ctx.compressImage(file, 2000, 0.85, 4500000);
+      // no AI: the free reader fills the product lines; the customer and totals are typed in by hand
+      let useFree = !(await ctx.aiOn());
+      let r = null, why = "";
+      if (!useFree) {
+        try { r = await tallyAI(img); }
+        catch (e) { console.warn(e); why = e.message; useFree = true; }
+      }
+      if (useFree) {
+        const rows = await ctx.freePhotoItems(img, why);
+        r = { items: rows.map((x) => ({ desc: [x.name, x.size].filter(Boolean).join(" "), qty: x.qty, unit: x.unit, rate: x.price, amount: 0, stockName: "" })) };
+      }
+      const lines = (r && Array.isArray(r.items) ? r.items : []).filter((x) => x && String(x.desc || "").trim() && numOf(x.qty) > 0);
+      if (!lines.length) return toast(useFree ? "The free reader could not find product lines. Take a straight, close photo of a printed bill in good light (handwriting needs photo reading with AI)." : "No bill lines could be read. Take a clear, straight photo of the whole bill in good light and try again.");
+      const inv = st().inventory;
+      const items = lines.map((x) => {
+        const qty = numOf(x.qty), amt = numOf(x.amount), rate = numOf(x.rate), dp = numOf(x.discountPct);
+        const price = amt > 0 ? Math.round((amt / qty) * 100) / 100 : Math.round(rate * (1 - dp / 100) * 100) / 100;
+        const sn = keyOf(x.stockName || (useFree ? x.desc : ""));
+        const hit = sn ? inv.find((i) => keyOf(i.name) === sn) || inv.find((i) => keyOf(i.name + " " + (i.size || "")) === sn) : null;
+        return { desc: String(x.desc).trim() + (x.unit && !hit ? " (" + String(x.unit).trim() + ")" : ""), qty, price, itemId: hit ? hit.id : "", lotId: "" };
+      });
+      return tallyFill(r, lines, items, useFree);
+    } catch (e) { console.error(e); toast(e.message); }
+    finally { loading(false); }
+  }
+  function tallyAI(img) {
       const stock = st().inventory.map((i) => i.name + (i.size && i.size !== "-" ? " | " + i.size : "")).slice(0, 400);
-      const r = await ctx.readPhoto(img,
+      return ctx.readPhoto(img,
         "This is a photo of a sales bill / tax invoice printed from Tally (TallyPrime or Tally ERP 9) by an Indian tiles, ceramics, sanitaryware and hardware showroom. " +
         "Read the bill exactly. Copy every number exactly as printed; never invent a value; use \"\" or 0 when something is not on the bill.\n" +
         "Give: invoiceNo, date (DD/MM/YYYY), buyer (the customer / 'Buyer (Bill to)' name, not the seller), phone, address, gstin (buyer's), " +
@@ -883,16 +909,8 @@ export function initSuite(ctx) {
         "Do not put tax, round off, freight or total lines in items.\n" +
         (stock.length ? "Our product list (name | size): " + stock.join("; ") + "\n" : "") +
         'Reply with ONLY this JSON: {"invoiceNo":"","date":"","buyer":"","phone":"","address":"","gstin":"","items":[{"desc":"","qty":0,"unit":"","rate":0,"discountPct":0,"amount":0,"gstPct":0,"stockName":""}],"taxable":0,"cgst":0,"sgst":0,"igst":0,"discount":0,"roundOff":0,"grandTotal":0}', 4000);
-      const lines = (r && Array.isArray(r.items) ? r.items : []).filter((x) => x && String(x.desc || "").trim() && numOf(x.qty) > 0);
-      if (!lines.length) return toast("No bill lines could be read. Take a clear, straight photo of the whole bill in good light and try again.");
-      const inv = st().inventory;
-      const items = lines.map((x) => {
-        const qty = numOf(x.qty), amt = numOf(x.amount), rate = numOf(x.rate), dp = numOf(x.discountPct);
-        const price = amt > 0 ? Math.round((amt / qty) * 100) / 100 : Math.round(rate * (1 - dp / 100) * 100) / 100;
-        const sn = keyOf(x.stockName);
-        const hit = sn ? inv.find((i) => keyOf(i.name) === sn) || inv.find((i) => keyOf(i.name + " " + (i.size || "")) === sn) : null;
-        return { desc: String(x.desc).trim() + (x.unit && !hit ? " (" + String(x.unit).trim() + ")" : ""), qty, price, itemId: hit ? hit.id : "", lotId: "" };
-      });
+  }
+  function tallyFill(r, lines, items, free) {
       const taxable = numOf(r.taxable) || items.reduce((a, i) => a + i.qty * i.price, 0), taxAmt = numOf(r.cgst) + numOf(r.sgst) + numOf(r.igst);
       const rates = [...new Set(lines.map((x) => numOf(x.gstPct)).filter((g) => g > 0))];
       const taxPct = rates.length === 1 ? rates[0] : taxable > 0 && taxAmt > 0 ? Math.round((taxAmt / (taxable - numOf(r.discount))) * 10000) / 100 : 0;
@@ -906,9 +924,7 @@ export function initSuite(ctx) {
         notes: keep && keep.notes ? keep.notes + "\n" + notes : notes, leadId: keep ? keep.leadId : "", tallyNo, items,
         photo: { grandTotal: numOf(r.grandTotal), dup: dup && (!keep || dup.id !== keep.id) ? dup.number : "" } });
       if (keep && !keep.id) V.bill.id = null;
-      toast("Invoice filled from the Tally bill. Check it, then Save.");
-    } catch (e) { console.error(e); toast(e.message); }
-    finally { loading(false); }
+      toast(free ? "Product lines filled by the free reader. Type the customer, check every line, then Save." : "Invoice filled from the Tally bill. Check it, then Save.");
   }
 
   async function nextNumber(type) {

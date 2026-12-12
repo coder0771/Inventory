@@ -13,14 +13,14 @@ import {
   getFirestore, collection, doc, addDoc, setDoc, getDoc, updateDoc, deleteDoc,
   getDocs, query, where, orderBy, serverTimestamp, onSnapshot, runTransaction, writeBatch, deleteField
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import { initSuite } from "./suite.js?v=20261211-4";
-import { initEnquiry, compressImage, claudeCall, AI_DEFAULT_MODEL } from "./enquiry.js?v=20261211-4";
-import { initI18n } from "./i18n.js?v=20261211-4";
-import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261211-4";
-import { initMarketing } from "./marketing.js?v=20261211-4";
-import { initUI, stockStatus } from "./ui.js?v=20261211-4";
-import { initStudio } from "./studio.js?v=20261211-4";
-import { pdfItems } from "./pdfstock.js?v=20261211-4";
+import { initSuite } from "./suite.js?v=20261212-1";
+import { initEnquiry, compressImage, claudeCall, AI_DEFAULT_MODEL } from "./enquiry.js?v=20261212-1";
+import { initI18n } from "./i18n.js?v=20261212-1";
+import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261212-1";
+import { initMarketing } from "./marketing.js?v=20261212-1";
+import { initUI, stockStatus } from "./ui.js?v=20261212-1";
+import { initStudio } from "./studio.js?v=20261212-1";
+import { pdfItems, toLines, parseLines } from "./pdfstock.js?v=20261212-1";
 
 const firebaseConfig = {
   apiKey: "AIzaSyA5T82D_9QzJZjCRS7_xU47TQJ9a8RKpOo",
@@ -2843,6 +2843,7 @@ function renderDevData() {
       <div class="task-title" style="font-size:1.1em">🤖 Photo reading – AI key for all companies</div>
       <div class="task-meta">Used for the enquiry memo scan, "Add from photo / PDF" in Inventory and "Tally bill photo" in Billing. Only developers can set it; owners and employees cannot see or change it here.
         On in ${on} of ${devCompanies.length} companies.</div>
+      <div class="task-meta">📷 Without a key, photos are read by the free reader on the phone (printed bills only, no cost). The AI key reads handwriting and messy photos better.</div>
       ${on && on < devCompanies.length ? `<div class="dev-ai-row"><button class="btn btn-primary" onclick="devFillAi()">✅ Turn on where it is off – same key (${devCompanies.length - on})</button></div>` : ""}
       <div class="dev-ai-row"><input id="devAiKeyAll" type="password" autocomplete="off" placeholder="Anthropic API key (sk-ant-...)">
         <input id="devAiModelAll" placeholder="Model (empty = claude-sonnet-5-5)">
@@ -2977,7 +2978,7 @@ const suite = initSuite({
   shopSettings: () => shop.getSettings(),
   lunches: () => shop.getLunches(),
   attDays, shiftFor, hm, SHOP_DEFAULTS, lotSummary, lotLabel,
-  readPhoto: (img, prompt, n) => enquiry.readPhoto(img, prompt, n), compressImage
+  readPhoto: (img, prompt, n) => enquiry.readPhoto(img, prompt, n), aiOn: () => enquiry.aiOn(), freePhotoItems, compressImage
 });
 
 
@@ -3044,6 +3045,25 @@ window.clearNewItemPhoto = function () { newItemPhoto = null; $("newItemPreview"
    the person checks / corrects every line -> new products are added, existing products get Stock IN. Nothing is saved without "Add to inventory". */
 let scanRows = [];
 const scanKey = (v) => normalizeString(v).toLowerCase().replace(/\s+/g, " ");
+// closest product by shared words (for lines the free reader read a little wrong); only a clear winner counts
+function scanNear(r) {
+  const words = (v) => scanKey(v).split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+  const want = words(r.name + " " + (r.size || ""));
+  if (!want.length) return "";
+  let best = null, second = 0;
+  inventory.forEach((i) => {
+    const have = words(i.name + " " + (i.size && i.size !== "-" ? i.size : ""));
+    if (!have.length) return;
+    // sizes must agree (one misread digit is allowed): 300x450 is never 300x600
+    const digs = (ws) => ws.filter((w) => /\d/.test(w)).map((w) => w.replace(/\D/g, ""));
+    const dw = digs(want), dh = digs(have);
+    if (dw.length && dh.length && !dw.some((a) => dh.some((b) => a.length === b.length && [...a].filter((ch, k) => ch !== b[k]).length <= 1))) return;
+    const hit = want.filter((w) => have.some((h) => h === w || (w.length > 3 && h.length > 3 && (h.startsWith(w.slice(0, 4)) || w.startsWith(h.slice(0, 4)))))).length;
+    const score = hit / Math.max(want.length, have.length);
+    if (!best || score > best.score) { second = best ? best.score : 0; best = { id: i.id, score }; } else if (score > second) second = score;
+  });
+  return best && best.score >= 0.5 && best.score - second >= 0.2 ? best.id : "";
+}
 function scanMatch(r) {
   const n = scanKey(r.stockName || r.name), sz = scanKey(r.size);
   if (!n) return "";
@@ -3076,7 +3096,7 @@ function showScanResult(r, note, source) {
   scanRows = items.map((x) => {
     const row = { on: true, name: normalizeString(x.name), category: normalizeString(x.category), size: normalizeString(x.size), unit: normalizeString(x.unit),
       qty: Math.max(0, Number(x.qty) || 0), price: Math.max(0, Number(x.price) || 0), stockName: normalizeString(x.stockName), supplier: normalizeString(r.supplier) };
-    row.match = scanMatch(row);
+    row.match = scanMatch(row) || (String(note || "").includes(FREE_NOTE) ? scanNear(row) : "");
     return row;
   });
   $("scanSupplier").innerText = [r.supplier ? "Supplier: " + normalizeString(r.supplier) : "", r.billNo ? "Bill no.: " + normalizeString(r.billNo) : "", note || ""].filter(Boolean).join(" · ");
@@ -3084,6 +3104,36 @@ function showScanResult(r, note, source) {
   $("scanItemsModal").classList.add("open");
   return true;
 }
+/* 📷 FREE photo reader (no AI key, no cost): reads the printed words on the phone itself, rebuilds the lines and
+   columns of the bill and takes the product, quantity and rate from them. Works best on printed bills; handwriting
+   needs the AI reader. Used when photo reading with AI is not turned on, or when the AI cannot be used right now. */
+async function freePhotoItems(img, why) {
+  // progress on the loading screen ("Reading… 40%"), back to "Loading..." when done
+  const status = (t) => { const el = $("loadingOverlay"); if (el) el.innerText = t || "Loading..."; };
+  toast(why ? why + " Using the free reader instead." : "Reading with the free reader. The first time can take a minute.");
+  let o;
+  try { o = await enquiry.readWordsFree(img, status); } finally { status(""); }
+  // every line of the bill gets its own height, so toLines keeps it as one row even on a tilted photo
+  const pieces = [];
+  o.lines.forEach((line, k) => line.forEach((w) => pieces.push({ str: w.text, x: w.x0, y: -k * 1000, w: w.x1 - w.x0, h: Math.max(1, w.y1 - w.y0), page: 1 })));
+  return parseLines(toLines(pieces));
+}
+// AI when it is on (and working), else the free reader. Returns { r, free, why } (why = the reason the AI was not used).
+async function readItemsPhoto(img, prompt, maxTokens) {
+  let why = "";
+  if (await enquiry.aiOn()) {
+    try { return { r: await enquiry.readPhoto(img, prompt, maxTokens), free: false }; }
+    catch (err) { console.warn(err); why = err.message; }
+  } else if (enquiry.aiBlocked() && currentRole === "ADMIN") {
+    // a key may be saved but the database rules stop the app reading it: say so, then read for free
+    why = "Photo reading is blocked by the database rules. Publish the latest firestore.rules in Firebase, then try again.";
+  }
+  return { r: { items: await freePhotoItems(img, why) }, free: true, why };
+}
+const freeNote = (why) => (why ? "⚠️ " + why + "\n" : "") + FREE_NOTE;
+const FREE_NOTE = "📷 Read with the free reader. Check every line: it can misread some letters and numbers.";
+const FREE_NONE = "The free reader could not find product lines. Take a straight, close photo of a printed bill in good light (handwriting needs photo reading with AI).";
+window.freePhotoItems = freePhotoItems;
 window.scanItemsPhoto = async function (input) {
   const file = input.files && input.files[0];
   input.value = "";
@@ -3091,8 +3141,8 @@ window.scanItemsPhoto = async function (input) {
   try {
     loading(true);
     const img = await compressImage(file, 1600, 0.85, 4000000);
-    const r = await enquiry.readPhoto(img, scanPrompt("This photo"), 4000);
-    if (!showScanResult(r)) toast("No products could be read. Take a clear, straight photo in good light and try again.");
+    const { r, free, why } = await readItemsPhoto(img, scanPrompt("This photo"), 4000);
+    if (!showScanResult(r, free ? freeNote(why) : "")) toast(free ? FREE_NONE : "No products could be read. Take a clear, straight photo in good light and try again.");
   } catch (err) { console.error(err); toast(err.message); }
   finally { loading(false); }
 };
@@ -3222,7 +3272,7 @@ function showOutScan(r, note, source) {
   outRows = items.map((x) => {
     const row = { name: normalizeString(x.name), size: normalizeString(x.size), unit: normalizeString(x.unit), qty: Math.max(0, Math.round(Number(x.qty) || 0)),
       shade: normalizeString(x.shade), stockName: normalizeString(x.stockName) };
-    row.match = scanMatch(row);
+    row.match = scanMatch(row) || scanNear(row);
     row.on = !!row.match && row.qty > 0;
     outPickLot(row);
     return row;
@@ -3275,8 +3325,8 @@ window.outScanPhoto = async function (input) {
   try {
     loading(true);
     const img = await compressImage(file, 1600, 0.85, 4000000);
-    const r = await enquiry.readPhoto(img, outPrompt("This photo"), 4000);
-    if (!showOutScan(r)) toast("No products could be read. Take a clear, straight photo in good light and try again.");
+    const { r, free, why } = await readItemsPhoto(img, outPrompt("This photo"), 4000);
+    if (!showOutScan(r, free ? freeNote(why) : "")) toast(free ? FREE_NONE : "No products could be read. Take a clear, straight photo in good light and try again.");
   } catch (err) { console.error(err); toast(err.message); }
   finally { loading(false); }
 };

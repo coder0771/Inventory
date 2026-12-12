@@ -7344,6 +7344,38 @@ const DICT = {
 "PDF फ़ाइल चुनें।",
 "PDF फाइल निवडा."
 ],
+"Reading with the free reader. The first time can take a minute.": [
+"मुफ़्त रीडर से पढ़ रहे हैं। पहली बार में एक मिनट लग सकता है।",
+"मोफत रीडरने वाचत आहोत. पहिल्यांदा एक मिनिट लागू शकतो."
+],
+"📷 Read with the free reader. Check every line: it can misread some letters and numbers.": [
+"📷 मुफ़्त रीडर से पढ़ा गया। हर लाइन जाँचें: कुछ अक्षर और अंक गलत पढ़े जा सकते हैं।",
+"📷 मोफत रीडरने वाचले. प्रत्येक ओळ तपासा: काही अक्षरे आणि अंक चुकीचे वाचले जाऊ शकतात."
+],
+"Read with the free reader. Check every line: it can misread some letters and numbers.": [
+"मुफ़्त रीडर से पढ़ा गया। हर लाइन जाँचें: कुछ अक्षर और अंक गलत पढ़े जा सकते हैं।",
+"मोफत रीडरने वाचले. प्रत्येक ओळ तपासा: काही अक्षरे आणि अंक चुकीचे वाचले जाऊ शकतात."
+],
+"The free reader could not find product lines. Take a straight, close photo of a printed bill in good light (handwriting needs photo reading with AI).": [
+"मुफ़्त रीडर को प्रोडक्ट की लाइनें नहीं मिलीं। छपे हुए बिल का सीधा, पास से, अच्छी रोशनी में फोटो लें (हाथ से लिखे बिल के लिए AI से फोटो पढ़ना चाहिए)।",
+"मोफत रीडरला प्रोडक्टच्या ओळी सापडल्या नाहीत. छापलेल्या बिलाचा सरळ, जवळून, चांगल्या प्रकाशात फोटो घ्या (हाताने लिहिलेल्या बिलासाठी AI ने फोटो वाचन लागते)."
+],
+"Getting the free reader ready (first time can take a minute)…": [
+"मुफ़्त रीडर तैयार हो रहा है (पहली बार में एक मिनट लग सकता है)…",
+"मोफत रीडर तयार होत आहे (पहिल्यांदा एक मिनिट लागू शकतो)…"
+],
+"Reading… {}%": [
+"पढ़ रहे हैं… {}%",
+"वाचत आहोत… {}%"
+],
+"Product lines filled by the free reader. Type the customer, check every line, then Save.": [
+"मुफ़्त रीडर ने प्रोडक्ट लाइनें भर दीं। ग्राहक का नाम लिखें, हर लाइन जाँचें, फिर सेव करें।",
+"मोफत रीडरने प्रोडक्टच्या ओळी भरल्या. ग्राहकाचे नाव लिहा, प्रत्येक ओळ तपासा, मग सेव्ह करा."
+],
+"📷 Without a key, photos are read by the free reader on the phone (printed bills only, no cost). The AI key reads handwriting and messy photos better.": [
+"📷 key के बिना फोटो फ़ोन पर मुफ़्त रीडर से पढ़े जाते हैं (सिर्फ़ छपे बिल, कोई खर्च नहीं)। AI key हाथ की लिखावट और खराब फोटो बेहतर पढ़ती है।",
+"📷 key शिवाय फोटो फोनवर मोफत रीडरने वाचले जातात (फक्त छापील बिले, कोणताही खर्च नाही). AI key हस्ताक्षर आणि खराब फोटो अधिक चांगले वाचते."
+],
 };
 
 /* <i18npure> */

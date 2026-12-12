@@ -664,6 +664,75 @@ export function initEnquiry(ctx) {
     try { return (await worker.recognize(dataUrl)).data.text || ""; }
     finally { worker.terminate(); }
   }
+  // FREE reader for product photos: the words line by line, so the rows and columns of a bill can be rebuilt.
+  // Step 1 straightens the photo and makes it black and white; step 2 removes the table's border lines
+  // (they confuse the reader); step 3 reads the clean picture.
+  async function readWordsFree(dataUrl, onStatus) {
+    await loadTesseract();
+    const worker = await window.Tesseract.createWorker("eng", 1, {
+      logger: (m) => { if (onStatus && m && m.status) onStatus(m.status === "recognizing text" ? "Reading… " + Math.round((m.progress || 0) * 100) + "%" : "Getting the free reader ready (first time can take a minute)…"); }
+    });
+    try {
+      await worker.setParameters({ preserve_interword_spaces: "1", tessedit_pageseg_mode: "3" });
+      const first = (await worker.recognize(await forOcr(dataUrl), { rotateAuto: true }, { blocks: true, imageBinary: true })).data || {};
+      const hs = (first.words || []).filter((w) => w.confidence > 60).map((w) => w.bbox.y1 - w.bbox.y0).sort((a, b) => a - b);
+      const textH = hs.length ? hs[Math.floor(hs.length / 2)] : 18;
+      let clean = null;
+      if (first.imageBinary) { try { clean = await withoutLines(String(first.imageBinary).startsWith("data:") ? first.imageBinary : "data:image/png;base64," + first.imageBinary, textH); } catch (e) { console.warn(e); } }
+      let d = first;
+      if (clean) {
+        await worker.setParameters({ preserve_interword_spaces: "1", tessedit_pageseg_mode: "4" });
+        d = (await worker.recognize(clean, {}, { blocks: true })).data || first;
+      }
+      const word = (w) => ({ text: String(w.text).trim(), x0: w.bbox.x0, y0: w.bbox.y0, x1: w.bbox.x1, y1: w.bbox.y1 });
+      // left-over bits of table borders: "|", "!", "[" or a thin "I" / "l" standing alone
+      const stray = (w) => { const t = String(w.text).trim(), bw = w.bbox.x1 - w.bbox.x0, bh = w.bbox.y1 - w.bbox.y0;
+        return /^[|!\[\]{}()_—–\-:;.,'"`~]+$/.test(t) || (/^[Il|]$/.test(t) && bw < bh * 0.3); };
+      const ok = (w) => w && String(w.text || "").trim() && (w.confidence === undefined || w.confidence > 20) && !stray(w);
+      const lines = (d.lines || []).map((l) => (l.words || []).filter(ok).map(word)).filter((l) => l.length);
+      return { text: d.text || "", lines };
+    } finally { worker.terminate(); }
+  }
+  // white out long straight dark runs (table borders, underlines); letters are much shorter than these
+  async function withoutLines(src, textH) {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+    const W = img.naturalWidth, H = img.naturalHeight, c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, W, H), px = d.data, dark = new Uint8Array(W * H);
+    for (let k = 0; k < W * H; k++) dark[k] = px[k * 4] < 128 ? 1 : 0;
+    // where the paper came out black (white letters), turn it back to black letters on white:
+    // a pixel whose neighbourhood is mostly dark is inside such an area
+    const R = Math.max(12, Math.round(textH * 1.6)), sum = new Int32Array((W + 1) * (H + 1));
+    for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += dark[y * W + x]; sum[(y + 1) * (W + 1) + x + 1] = sum[y * (W + 1) + x + 1] + row; } }
+    const flip = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const x0 = Math.max(0, x - R), x1 = Math.min(W, x + R + 1), y0 = Math.max(0, y - R), y1 = Math.min(H, y + R + 1);
+      const n = sum[y1 * (W + 1) + x1] - sum[y0 * (W + 1) + x1] - sum[y1 * (W + 1) + x0] + sum[y0 * (W + 1) + x0];
+      if (n * 2 > (x1 - x0) * (y1 - y0)) flip[y * W + x] = 1;
+    }
+    for (let k = 0; k < W * H; k++) if (flip[k]) dark[k] = dark[k] ? 0 : 1;
+    // a line may lean a little: look at a band 3 pixels wide, so a slightly slanted border still counts as one long run
+    const kill = new Uint8Array(W * H), longH = Math.max(40, textH * 4), longV = Math.max(30, textH * 2.5), gapOk = 2;
+    const at = (x, y) => (x >= 0 && y >= 0 && x < W && y < H ? dark[y * W + x] : 0);
+    const bandH = (x, y) => at(x, y) || at(x, y - 1) || at(x, y + 1), bandV = (x, y) => at(x, y) || at(x - 1, y) || at(x + 1, y);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W;) {
+      if (!bandH(x, y)) { x++; continue; }
+      let e = x, gap = 0;
+      while (e + 1 < W && (bandH(e + 1, y) || (gap < gapOk && ++gap))) { e++; if (bandH(e, y)) gap = 0; }
+      if (e - x + 1 >= longH) for (let k = x; k <= e; k++) for (let dy = -1; dy <= 1; dy++) if (y + dy >= 0 && y + dy < H) kill[(y + dy) * W + k] = 1;
+      x = e + 1;
+    }
+    for (let x = 0; x < W; x++) for (let y = 0; y < H;) {
+      if (!bandV(x, y)) { y++; continue; }
+      let e = y, gap = 0;
+      while (e + 1 < H && (bandV(x, e + 1) || (gap < gapOk && ++gap))) { e++; if (bandV(x, e)) gap = 0; }
+      if (e - y + 1 >= longV) for (let k = y; k <= e; k++) for (let dx = -1; dx <= 1; dx++) if (x + dx >= 0 && x + dx < W) kill[k * W + x + dx] = 1;
+      y = e + 1;
+    }
+    for (let k = 0; k < W * H; k++) { const v = dark[k] && !kill[k] ? 0 : 255; px[k * 4] = px[k * 4 + 1] = px[k * 4 + 2] = v; px[k * 4 + 3] = 255; }
+    g.putImageData(d, 0, 0);
+    return c.toDataURL("image/png");
+  }
   // grey and high-contrast picture: the free reader reads this much better than a colour photo
   async function forOcr(dataUrl) {
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = dataUrl; });
@@ -879,5 +948,6 @@ export function initEnquiry(ctx) {
   window.EQ = { open, close, back, newForm, list: goList, edit, set, setItem, addLine, delLine, pick, dateOn, save, tick, cross, del, print, filter: setFilter, search,
     scan, message, msgEdit, sendWa, sendSms, sharePhotos, sendDone, follows, followSend,
     openKit, closeKit, saveKit, kitPhoto, kitPhotoRemove };
-  return { start, readPhoto, readPdf, aiJSON, aiOn };
+  const aiBlocked = () => !!V.aiDenied;
+  return { start, readPhoto, readPdf, aiJSON, aiOn, aiBlocked, readWordsFree };
 }
