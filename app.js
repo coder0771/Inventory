@@ -13,14 +13,14 @@ import {
   getFirestore, collection, doc, addDoc, setDoc, getDoc, updateDoc, deleteDoc,
   getDocs, query, where, orderBy, serverTimestamp, onSnapshot, runTransaction, writeBatch, deleteField
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import { initSuite } from "./suite.js?v=20261212-1";
-import { initEnquiry, compressImage, claudeCall, AI_DEFAULT_MODEL } from "./enquiry.js?v=20261212-1";
-import { initI18n } from "./i18n.js?v=20261212-1";
-import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261212-1";
-import { initMarketing } from "./marketing.js?v=20261212-1";
-import { initUI, stockStatus } from "./ui.js?v=20261212-1";
-import { initStudio } from "./studio.js?v=20261212-1";
-import { pdfItems, toLines, parseLines } from "./pdfstock.js?v=20261212-1";
+import { initSuite } from "./suite.js?v=20261212-2";
+import { initEnquiry, compressImage, claudeCall, AI_DEFAULT_MODEL } from "./enquiry.js?v=20261212-2";
+import { initI18n } from "./i18n.js?v=20261212-2";
+import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261212-2";
+import { initMarketing } from "./marketing.js?v=20261212-2";
+import { initUI, stockStatus } from "./ui.js?v=20261212-2";
+import { initStudio } from "./studio.js?v=20261212-2";
+import { pdfItems, parseOcrLines } from "./pdfstock.js?v=20261212-2";
 
 const firebaseConfig = {
   apiKey: "AIzaSyA5T82D_9QzJZjCRS7_xU47TQJ9a8RKpOo",
@@ -3113,10 +3113,8 @@ async function freePhotoItems(img, why) {
   toast(why ? why + " Using the free reader instead." : "Reading with the free reader. The first time can take a minute.");
   let o;
   try { o = await enquiry.readWordsFree(img, status); } finally { status(""); }
-  // every line of the bill gets its own height, so toLines keeps it as one row even on a tilted photo
-  const pieces = [];
-  o.lines.forEach((line, k) => line.forEach((w) => pieces.push({ str: w.text, x: w.x0, y: -k * 1000, w: w.x1 - w.x0, h: Math.max(1, w.y1 - w.y0), page: 1 })));
-  return parseLines(toLines(pieces));
+  // words of each line, left to right -> products (a line can hold more than one product)
+  return parseOcrLines(o.lines.map((line) => [...line].sort((a, b) => a.x0 - b.x0).map((w) => w.text)));
 }
 // AI when it is on (and working), else the free reader. Returns { r, free, why } (why = the reason the AI was not used).
 async function readItemsPhoto(img, prompt, maxTokens) {

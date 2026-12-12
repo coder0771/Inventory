@@ -126,6 +126,119 @@ export function parseLines(lines) {
   });
   return merged;
 }
+/* 📷 PHOTO lines (free reader). A photo is read line by line, and lines can be messy: two bill rows can come out
+   as one line, a shop receipt puts the name on one line and "12 x 850.00  10200.00" on the next, and "1 inch" or
+   "20kg" are part of the name, not the quantity. Each line is cut into products wherever a new name starts after
+   numbers, and quantity × rate = amount is used to tell the quantity, the rate and the amount apart. */
+const UNIT_RE = /^(box|boxes|bx|pcs|pc|pcs\.|pes|pce|nos|no|n0s|nes|bag|bags|pkt|pkts|packet|set|sets|pair|pairs|prs|sqft|sft|sq\.?ft|sqm|rft|mtr|mtrs|meter|ltr|ltrs|roll|rolls|bundle|bdl|dozen|dz|unit|units|ea|each|kgs)$/i;
+const UNIT_FIX = { pes: "pcs", pce: "pcs", "pcs.": "pcs", n0s: "nos", nes: "nos", bx: "box" };
+const SIZE_UNIT_RE = /^(inch|inches|in|"|mm|cm|ft|feet|kg|g|gm|ltr|l|ml|w|watt|v|hp|amp|a|mtr)$/i;
+const TIMES_RE = /^[x×*@]$/i;
+const OCR_SKIP = /\b(sub\s*-?total|grand\s*total|total|net\s*amount|cgst|sgst|igst|gst|gstin|tax|round(ed)?\s*off|discount|freight|transport|packing|invoice|estimate\s*no|bill\s*no|bill\s*to|challan|date|dt|phone|ph|mobile|mob|e-?mail|address|bank|a\/c|ifsc|page|amount\s*in\s*words|rupees|signature|authori[sz]ed|signatory|terms|thank|visit)\b/i;
+const HEAD_WORD = /^(sr|s\.?no|no\.?|item|items|description|particulars|product|qty|quantity|unit|uom|rate|price|mrp|amount|amt|total|hsn|value)\.?:?$/i;
+// "1,450.00" -> 1450, "95,00" -> 95, "O" / "l" misread inside numbers -> 0 / 1
+export function ocrNum(t) {
+  let s = String(t || "").replace(/^(rs\.?|₹)/i, "").replace(/\/-$/, "").trim();
+  if (/^[\dOoIl|,.]+$/.test(s) && /\d/.test(s)) s = s.replace(/[Oo]/g, "0").replace(/[Il|]/g, "1");
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, "");
+  else if (/^\d+,\d{1,2}$/.test(s)) s = s.replace(",", ".");
+  if (!/^\d+(\.\d+)?$/.test(s)) return NaN;
+  return parseFloat(s);
+}
+const close = (a, b) => b > 0 && Math.abs(a - b) / b < 0.03;
+// numbers of one product -> qty, price
+function pickQtyRate(nums, unitAfter) {
+  // a number written just before the unit ("12 box") is the quantity
+  if (unitAfter >= 0) { const q = nums[unitAfter], rest = nums.slice(unitAfter + 1); return { qty: q, price: rest.length >= 2 && close(q * rest[0], rest[1]) ? rest[0] : rest[0] || 0 }; }
+  // qty × rate = amount, looking at every three numbers in a row (right side first)
+  for (let i = nums.length - 3; i >= 0; i--) { const [q, r, a] = nums.slice(i, i + 3); if (close(q * r, a) && Number.isInteger(q)) return { qty: q, price: r }; }
+  for (let i = nums.length - 3; i >= 0; i--) { const [r, q, a] = nums.slice(i, i + 3); if (close(q * r, a) && Number.isInteger(q)) return { qty: q, price: r }; }
+  if (nums.length >= 2) {
+    const [a, b] = nums;
+    if (Number.isInteger(a) && a > 0 && a < 100000) return { qty: a, price: b };
+    if (Number.isInteger(b) && b > 0 && b < 100000) return { qty: b, price: a };
+  }
+  return Number.isInteger(nums[0]) && nums[0] > 0 && nums[0] < 100000 ? { qty: nums[0], price: 0 } : null;
+}
+// one line of words -> pieces: { name: [words], nums: [numbers], unit, unitAfter }
+function ocrPieces(words) {
+  const toks = words.map((w) => String(w).trim()).filter(Boolean).map((t) => t.replace(/^[|!\[\]{}]+|[|!\[\]{}]+$/g, "")).filter(Boolean);
+  // "1/" + "2" split by the reader -> "1/2"
+  for (let i = 0; i < toks.length - 1; i++) if (/^\d+\/$/.test(toks[i]) && /^\d/.test(toks[i + 1])) { toks[i] += toks[i + 1]; toks.splice(i + 1, 1); }
+  // sizes belong to the name: "1 inch", "1/2 inch", "800x 1600", "600 x 600"
+  const merged = [];
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i], n = toks[i + 1], n2 = toks[i + 2];
+    if (/^\d+(\.\d+)?$|^\d+\/\d+$/.test(t) && n && SIZE_UNIT_RE.test(n) && !(n === "a" || n === "A")) { merged.push({ t: t + " " + n, size: true }); i++; continue; }
+    if (/^\d+[x×]$/i.test(t) && n && /^\d+/.test(n)) { merged.push({ t: t + n, size: true }); i++; continue; }
+    if (/^\d+$/.test(t) && n && /^[x×]$/i.test(n) && n2 && /^\d+$/.test(n2) && merged.length && merged[merged.length - 1].text && !(toks[i + 3] && /^\d/.test(toks[i + 3]) && toks[i + 4] === undefined)) {
+      // "600 x 600" inside a name (but "12 x 850.00 10200.00" on a receipt is quantity x rate)
+      const after = toks.slice(i + 3).filter((x) => !isNaN(ocrNum(x))).length;
+      if (after === 0) { merged.push({ t: t + "x" + n2, size: true }); i += 2; continue; }
+    }
+    const v = ocrNum(t);
+    // letters and digits together ("20kg", "600x600", "2mm") are part of the name
+    if (isNaN(v) && /\d/.test(t) && /[a-z]/i.test(t)) { merged.push({ t, size: true }); continue; }
+    if (!isNaN(v)) { merged.push({ t, num: v }); continue; }
+    if (UNIT_RE.test(t)) { merged.push({ t: UNIT_FIX[t.toLowerCase()] || t.toLowerCase(), unit: true }); continue; }
+    if (TIMES_RE.test(t)) { merged.push({ t, times: true }); continue; }
+    if (/^[\-–—_=.:,;'"`~]+$/.test(t)) continue;
+    merged.push({ t, text: true });
+  }
+  // leading serial number ("1", "2.", "3)") before the name
+  if (merged[0] && merged[0].num !== undefined && Number.isInteger(merged[0].num) && merged[0].num < 1000 && /^\d+[.)]?$/.test(merged[0].t) && merged[1] && (merged[1].text || merged[1].size)) merged.shift();
+  const out = [];
+  let cur = null;
+  merged.forEach((m) => {
+    if (m.text || m.size) {
+      // a name after numbers starts the next product
+      if (!cur || cur.nums.length) { cur = { name: [], nums: [], unit: "", unitAfter: -1 }; out.push(cur); }
+      cur.name.push(m.t);
+    } else {
+      if (!cur) { cur = { name: [], nums: [], unit: "", unitAfter: -1 }; out.push(cur); }
+      if (m.times) cur.times = true;
+      if (m.num !== undefined) cur.nums.push(m.num);
+      else if (m.unit && !cur.unit) { cur.unit = m.t; if (cur.nums.length) cur.unitAfter = cur.nums.length - 1; }
+    }
+  });
+  return out;
+}
+// all lines of a photo -> products [{ name, size, unit, qty, price }]
+export function parseOcrLines(lines) {
+  const cands = [];
+  let pending = null; // a name line waiting for its numbers on the next line (shop receipts)
+  lines.forEach((line) => {
+    const words = (Array.isArray(line) ? line : String(line).split(/\s+/)).filter(Boolean);
+    if (!words.length) return;
+    const heads = words.filter((w) => HEAD_WORD.test(w)).length, junk = words.filter((w) => w.length === 1 && !/\d/.test(w)).length;
+    if (heads && heads + junk >= words.length) { pending = null; return; } // the table heading
+    if (heads >= 2 && heads >= words.length / 2) { pending = null; return; }
+    const pieces = ocrPieces(words);
+    pieces.forEach((pc, k) => {
+      let name = pc.name.join(" ").replace(/\s+/g, " ").trim();
+      // the numbers line under a name line: only when it looks like "12 x 850.00" or qty × rate = amount
+      if (!name && k === 0 && pending && pc.nums.length && (pc.times || pc.unit || pc.nums.some((q, i) => i + 2 < pc.nums.length && close(q * pc.nums[i + 1], pc.nums[i + 2])))) { name = pending; pending = null; }
+      if (!name || !/[a-zऀ-ॿ]{2,}/i.test(name)) return;
+      if (OCR_SKIP.test(name)) { pending = null; return; }
+      if (!pc.nums.length) { pending = name; return; }
+      pending = null;
+      const qr = pickQtyRate(pc.nums, pc.unitAfter);
+      if (!qr) return;
+      cands.push({ name, unit: pc.unit, qty: qr.qty, price: qr.price || 0, n: pc.nums.length + (pc.unit ? 1 : 0) });
+    });
+  });
+  // when the bill has proper rows (two or more numbers, or a unit), a line with a single number is not a product
+  const strong = cands.some((c) => c.n >= 2);
+  const out = cands.filter((c) => !strong || c.n >= 2).map((c) => {
+    let name = c.name, size = "";
+    const m = name.match(/(\d+\/\d+\s*(?:inch|inches|in|"|mm|cm))/i) || name.match(SIZE_RE);
+    if (m) { size = m[1].trim(); name = (name.slice(0, m.index) + name.slice(m.index + m[0].length)).replace(/\s+/g, " ").replace(/[-,(]\s*$/, "").trim() || name; }
+    return { name: name.replace(/^[‘’'"`.,:;\-–]+/, "").trim(), size, unit: c.unit, category: "", qty: Math.round(c.qty * 1000) / 1000, price: Math.max(0, c.price), stockName: "" };
+  }).filter((r) => r.name && r.qty > 0);
+  const merged = [];
+  out.forEach((r) => { const same = merged.find((m) => m.name.toLowerCase() === r.name.toLowerCase() && m.size === r.size && m.price === r.price); if (same) same.qty += r.qty; else merged.push(r); });
+  return merged;
+}
 /* </pdfpure> */
 
 // a PDF file -> { items, pages, scanned }
