@@ -207,7 +207,7 @@ function eqFollowDue(e, kit, now) {
 /* </eqpure> */
 
 /* ---------------- 🤖 Claude AI (photo / PDF / memo reading, marketing text) ---------------- */
-export const AI_DEFAULT_MODEL = "claude-sonnet-5-5";
+export const AI_DEFAULT_MODEL = "claude-haiku-5-5"; // cheapest model that reads photos and PDFs well
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // what went wrong, in words the owner can act on
 export function aiErrorText(status, err, what) {

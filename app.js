@@ -13,14 +13,14 @@ import {
   getFirestore, collection, doc, addDoc, setDoc, getDoc, updateDoc, deleteDoc,
   getDocs, query, where, orderBy, serverTimestamp, onSnapshot, runTransaction, writeBatch, deleteField
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import { initSuite } from "./suite.js?v=20261212-4";
-import { initEnquiry, compressImage, claudeCall, AI_DEFAULT_MODEL } from "./enquiry.js?v=20261212-4";
-import { initI18n } from "./i18n.js?v=20261212-4";
-import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261212-4";
-import { initMarketing } from "./marketing.js?v=20261212-4";
-import { initUI, stockStatus } from "./ui.js?v=20261212-4";
-import { initStudio } from "./studio.js?v=20261212-4";
-import { pdfItems, parseOcrLines } from "./pdfstock.js?v=20261212-4";
+import { initSuite } from "./suite.js?v=20261212-5";
+import { initEnquiry, compressImage, claudeCall, AI_DEFAULT_MODEL } from "./enquiry.js?v=20261212-5";
+import { initI18n } from "./i18n.js?v=20261212-5";
+import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261212-5";
+import { initMarketing } from "./marketing.js?v=20261212-5";
+import { initUI, stockStatus } from "./ui.js?v=20261212-5";
+import { initStudio } from "./studio.js?v=20261212-5";
+import { pdfItems, parseOcrLines } from "./pdfstock.js?v=20261212-5";
 
 const firebaseConfig = {
   apiKey: "AIzaSyA5T82D_9QzJZjCRS7_xU47TQJ9a8RKpOo",
@@ -2846,7 +2846,7 @@ function renderDevData() {
       <div class="task-meta">📷 Without a key, photos are read by the free reader on the phone (printed bills only, no cost). The AI key reads handwriting and messy photos better.</div>
       ${on && on < devCompanies.length ? `<div class="dev-ai-row"><button class="btn btn-primary" onclick="devFillAi()">✅ Turn on where it is off – same key (${devCompanies.length - on})</button></div>` : ""}
       <div class="dev-ai-row"><input id="devAiKeyAll" type="password" autocomplete="off" placeholder="Anthropic API key (sk-ant-...)">
-        <input id="devAiModelAll" placeholder="Model (empty = claude-sonnet-5-5)">
+        <input id="devAiModelAll" placeholder="Model (empty = claude-haiku-5-5)">
         <button class="btn btn-primary" onclick="devSaveAi('ALL')">Save for all companies</button>
         <button class="btn btn-ghost" onclick="devTestAi('ALL')">🧪 Test key</button>
         <button class="btn btn-danger" onclick="devRemoveAi('ALL')">Turn off for all</button></div></div>`;
@@ -2865,7 +2865,7 @@ function renderDevData() {
       </table>
       <div class="dev-ai-co"><b>🤖 Photo reading:</b> ${c.ai ? `<span class="st st-ok">On</span> <span class="task-meta">key …${escapeHTML(c.ai.last4)}${c.ai.model ? " · " + escapeHTML(c.ai.model) : ""}</span>` : `<span class="st st-out">Off</span>`}
         <div class="dev-ai-row"><input id="devAiKey_${escapeHTML(c.id)}" type="password" autocomplete="off" placeholder="${c.ai ? "New key (empty = keep the saved one)" : "Anthropic API key (sk-ant-...)"}">
-          <input id="devAiModel_${escapeHTML(c.id)}" placeholder="Model (empty = claude-sonnet-5-5)" value="${c.ai ? escapeHTML(c.ai.model) : ""}">
+          <input id="devAiModel_${escapeHTML(c.id)}" placeholder="Model (empty = claude-haiku-5-5)" value="${c.ai ? escapeHTML(c.ai.model) : ""}">
           <button class="btn btn-primary sm" onclick="devSaveAi('${escapeHTML(c.id)}')">Save</button>
           ${c.ai ? `<button class="btn btn-ghost sm" onclick="devTestAi('${escapeHTML(c.id)}')">🧪 Test</button>` : ""}
           ${c.ai ? `<button class="btn btn-danger sm" onclick="devRemoveAi('${escapeHTML(c.id)}')">Turn off</button>` : ""}</div></div></div>`).join("") : "<p>No companies exist.</p>");
