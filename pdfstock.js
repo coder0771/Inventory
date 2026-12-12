@@ -332,19 +332,25 @@ export async function pdfItems(file, maxPages = 30) {
     try { (await pageImages(lib, page)).forEach((im) => images.push({ ...im, page: p, idx: images.length })); } catch (e) { console.warn("pictures in the PDF could not be found", e); }
   }
   const pages = doc.numPages;
-  let rows = null, photos = 0;
+  let rows = null, photos = 0, photoError = "";
+  let parseCardsUsed = false;
   if (chars >= 20) rows = parseCards(items, images);
   if (rows) {
+    parseCardsUsed = true;
     // the photo of every product, ready to save with it
     for (const r of rows) {
       const im = images[r.img];
-      try { r.photo = await imageFile(pageOf[im.page], im.name); if (r.photo) photos++; } catch (e) { console.warn("photo could not be taken from the PDF", e); }
+      try { r.photo = await withTimeout(imageFile(pageOf[im.page], im.name), 20000); if (r.photo) photos++; else photoError = photoError || "empty picture"; }
+      catch (e) { console.warn("photo could not be taken from the PDF", e); photoError = photoError || (e && e.message) || String(e); }
       delete r.img;
     }
   } else rows = chars < 20 ? [] : parseLines(toLines(items));
   try { doc.destroy(); } catch (e) {}
-  return { items: rows, pages, scanned: chars < 20, photos, cards: photos > 0 };
+  // cards: products in boxes beside pictures (read here, even when a photo could not be taken)
+  const cards = !!rows && rows.length > 0 && images.length >= 2 && rows !== null && parseCardsUsed;
+  return { items: rows, pages, scanned: chars < 20, photos, pictures: images.length, photoError, cards };
 }
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("the picture took too long to open")), ms))]);
 // pictures drawn on a page: name and box (in the same units as the text positions)
 async function pageImages(lib, page) {
   const ops = await page.getOperatorList(), O = lib.OPS, out = [];

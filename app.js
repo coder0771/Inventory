@@ -13,14 +13,14 @@ import {
   getFirestore, collection, doc, addDoc, setDoc, getDoc, updateDoc, deleteDoc,
   getDocs, query, where, orderBy, serverTimestamp, onSnapshot, runTransaction, writeBatch, deleteField
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import { initSuite } from "./suite.js?v=20261212-3";
-import { initEnquiry, compressImage, claudeCall, AI_DEFAULT_MODEL } from "./enquiry.js?v=20261212-3";
-import { initI18n } from "./i18n.js?v=20261212-3";
-import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261212-3";
-import { initMarketing } from "./marketing.js?v=20261212-3";
-import { initUI, stockStatus } from "./ui.js?v=20261212-3";
-import { initStudio } from "./studio.js?v=20261212-3";
-import { pdfItems, parseOcrLines } from "./pdfstock.js?v=20261212-3";
+import { initSuite } from "./suite.js?v=20261212-4";
+import { initEnquiry, compressImage, claudeCall, AI_DEFAULT_MODEL } from "./enquiry.js?v=20261212-4";
+import { initI18n } from "./i18n.js?v=20261212-4";
+import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261212-4";
+import { initMarketing } from "./marketing.js?v=20261212-4";
+import { initUI, stockStatus } from "./ui.js?v=20261212-4";
+import { initStudio } from "./studio.js?v=20261212-4";
+import { pdfItems, parseOcrLines } from "./pdfstock.js?v=20261212-4";
 
 const firebaseConfig = {
   apiKey: "AIzaSyA5T82D_9QzJZjCRS7_xU47TQJ9a8RKpOo",
@@ -3159,7 +3159,11 @@ window.scanItemsPdf = async function (input) {
     let local = null;
     try { local = await pdfItems(file); } catch (e) { console.warn(e); }
     // products in boxes with their photos: read here, so every photo stays with its product
-    if (local && local.cards && showScanResult({ items: local.items }, `📄 ${file.name} · ${local.items.length} products, ${local.photos} photo(s). Please check every line.`, "PDF")) return;
+    if (local && local.cards) {
+      const pics = local.photos ? `${local.items.length} products, ${local.photos} photo(s). Please check every line.` : `${local.items.length} products. Please check every line.`;
+      const why = !local.photos ? `⚠️ The PDF has ${local.pictures} pictures, but they could not be opened on this phone (${local.photoError || "unknown reason"}). Try on a computer, or add photos by hand.` : "";
+      if (showScanResult({ items: local.items }, [`📄 ${file.name} · ${pics}`, why].filter(Boolean).join("\n"), "PDF")) return;
+    }
     if (await enquiry.aiOn()) {
       const r = await enquiry.readPdf(await fileBase64(file), scanPrompt("This PDF"), 8000);
       if (!showScanResult(r, "📄 " + file.name, "PDF")) toast("No products could be read from this PDF.");
@@ -3174,6 +3178,7 @@ window.scanItemsPdf = async function (input) {
 
 function scanPhotoDefault(row) {
   if (!row.match) return true;
+  if (currentRole !== "ADMIN") return false;
   const it = inventory.find((i) => i.id === row.match);
   return !(it && (it.photo || it.photoUrl));
 }
@@ -3192,8 +3197,9 @@ function renderScanRows() {
         <label class="fld"><span>${r.match ? "Stock IN qty" : "Opening stock"}</span><input type="number" min="0" value="${r.qty}" oninput="scanSet(${k},'qty',this.value)"></label>
         <label class="fld"><span>Price (₹)</span><input type="number" min="0" value="${r.price}" oninput="scanSet(${k},'price',this.value)" ${r.match ? "disabled" : ""}></label>
       </div>
-      ${r.photo ? `<label class="scan-photo"><img src="${escapeHTML(r.photoUrl || "")}" alt="">
-        <span><input type="checkbox" ${r.usePhoto ? "checked" : ""} onchange="scanSet(${k},'usePhoto',this.checked)"> ${r.match && !scanPhotoDefault({ match: r.match }) ? "📷 Replace the product's photo with this one" : "📷 Save this photo with the product"}</span></label>` : ""}
+      ${r.photo ? (r.match && currentRole !== "ADMIN" ? `<div class="scan-photo"><img src="${escapeHTML(r.photoUrl || "")}" alt=""><span class="hint">Only the owner can change the photo of a product that already exists.</span></div>`
+        : `<label class="scan-photo"><img src="${escapeHTML(r.photoUrl || "")}" alt="">
+        <span><input type="checkbox" ${r.usePhoto ? "checked" : ""} onchange="scanSet(${k},'usePhoto',this.checked)"> ${r.match && !scanPhotoDefault({ match: r.match }) ? "📷 Replace the product's photo with this one" : "📷 Save this photo with the product"}</span></label>`) : ""}
       <div class="hint">${r.match ? "Adds the quantity to this product as Stock IN. Its price is not changed." : "A new product will be added with this opening stock."}</div>
     </div></div>`).join("");
   const n = scanRows.filter((r) => r.on).length;
@@ -3216,15 +3222,18 @@ window.saveScanItems = async function () {
   const user = displayName || contactOf(currentUser) || "Unknown";
   let added = 0, stocked = 0, pics = 0;
   // small copy with the product, large copy in itemPhotos (the same as taking a photo by hand)
+  let picFail = "";
   const savePhoto = async (id, p) => {
-    await updateDoc(doc(db, "companies", companyID, "inventory", id), { photo: p.thumb });
-    try { await setDoc(doc(db, "companies", companyID, "itemPhotos", id), { img: p.full, updatedAt: serverTimestamp() }); } catch (e) { console.warn("large photo not saved", e); }
-    pics++;
+    try {
+      await updateDoc(doc(db, "companies", companyID, "inventory", id), { photo: p.thumb });
+      try { await setDoc(doc(db, "companies", companyID, "itemPhotos", id), { img: p.full, updatedAt: serverTimestamp() }); } catch (e) { console.warn("large photo not saved", e); }
+      pics++;
+    } catch (e) { console.warn("photo not saved", e); picFail = e.code === "permission-denied" ? "Only the owner can change the photo of a product that already exists." : e.message; }
   };
   try {
     loading(true);
     for (const r of rows) {
-      const pic = r.photo && r.usePhoto ? await makeItemPhoto(r.photo).catch((e) => { console.warn(e); return null; }) : null;
+      const pic = r.photo && r.usePhoto ? await makeItemPhoto(r.photo).catch((e) => { console.warn(e); picFail = "A photo could not be prepared: " + e.message; return null; }) : null;
       if (r.match) {
         if (!(r.qty > 0)) { if (pic) { await savePhoto(r.match, pic); scanRows = scanRows.filter((x) => x !== r); } continue; }
         const ref = doc(db, "companies", companyID, "inventory", r.match);
@@ -3249,7 +3258,7 @@ window.saveScanItems = async function () {
       }
     }
     window.closeScanItems();
-    toast(`Done: ${added} new product(s) added, ${stocked} product(s) got Stock IN` + (pics ? `, ${pics} photo(s) saved` : ""));
+    toast(`Done: ${added} new product(s) added, ${stocked} product(s) got Stock IN` + (pics ? `, ${pics} photo(s) saved` : "") + (picFail ? ". " + picFail : ""));
   } catch (err) { console.error(err); toast(err.message + (added + stocked ? ` (${added + stocked} line(s) were saved and removed from this list)` : "")); renderScanRows(); }
   finally { loading(false); }
 };
