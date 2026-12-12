@@ -13,14 +13,14 @@ import {
   getFirestore, collection, doc, addDoc, setDoc, getDoc, updateDoc, deleteDoc,
   getDocs, query, where, orderBy, serverTimestamp, onSnapshot, runTransaction, writeBatch, deleteField
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import { initSuite } from "./suite.js?v=20261212-2";
-import { initEnquiry, compressImage, claudeCall, AI_DEFAULT_MODEL } from "./enquiry.js?v=20261212-2";
-import { initI18n } from "./i18n.js?v=20261212-2";
-import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261212-2";
-import { initMarketing } from "./marketing.js?v=20261212-2";
-import { initUI, stockStatus } from "./ui.js?v=20261212-2";
-import { initStudio } from "./studio.js?v=20261212-2";
-import { pdfItems, parseOcrLines } from "./pdfstock.js?v=20261212-2";
+import { initSuite } from "./suite.js?v=20261212-3";
+import { initEnquiry, compressImage, claudeCall, AI_DEFAULT_MODEL } from "./enquiry.js?v=20261212-3";
+import { initI18n } from "./i18n.js?v=20261212-3";
+import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261212-3";
+import { initMarketing } from "./marketing.js?v=20261212-3";
+import { initUI, stockStatus } from "./ui.js?v=20261212-3";
+import { initStudio } from "./studio.js?v=20261212-3";
+import { pdfItems, parseOcrLines } from "./pdfstock.js?v=20261212-3";
 
 const firebaseConfig = {
   apiKey: "AIzaSyA5T82D_9QzJZjCRS7_xU47TQJ9a8RKpOo",
@@ -3097,6 +3097,8 @@ function showScanResult(r, note, source) {
     const row = { on: true, name: normalizeString(x.name), category: normalizeString(x.category), size: normalizeString(x.size), unit: normalizeString(x.unit),
       qty: Math.max(0, Number(x.qty) || 0), price: Math.max(0, Number(x.price) || 0), stockName: normalizeString(x.stockName), supplier: normalizeString(r.supplier) };
     row.match = scanMatch(row) || (String(note || "").includes(FREE_NOTE) ? scanNear(row) : "");
+    // 🖼 the product's photo from the PDF: used for new products and for products that have no photo yet
+    if (x.photo) { row.photo = x.photo; try { row.photoUrl = URL.createObjectURL(x.photo); } catch (e) {} row.usePhoto = scanPhotoDefault(row); }
     return row;
   });
   $("scanSupplier").innerText = [r.supplier ? "Supplier: " + normalizeString(r.supplier) : "", r.billNo ? "Bill no.: " + normalizeString(r.billNo) : "", note || ""].filter(Boolean).join(" · ");
@@ -3154,18 +3156,27 @@ window.scanItemsPdf = async function (input) {
   if (file.size > 15 * 1024 * 1024) return toast("This PDF is too big. Use a PDF under 15 MB, or split it into parts.");
   try {
     loading(true);
+    let local = null;
+    try { local = await pdfItems(file); } catch (e) { console.warn(e); }
+    // products in boxes with their photos: read here, so every photo stays with its product
+    if (local && local.cards && showScanResult({ items: local.items }, `📄 ${file.name} · ${local.items.length} products, ${local.photos} photo(s). Please check every line.`, "PDF")) return;
     if (await enquiry.aiOn()) {
       const r = await enquiry.readPdf(await fileBase64(file), scanPrompt("This PDF"), 8000);
       if (!showScanResult(r, "📄 " + file.name, "PDF")) toast("No products could be read from this PDF.");
       return;
     }
-    const r = await pdfItems(file);
+    const r = local || await pdfItems(file);
     if (r.scanned) return toast("This PDF is a scanned picture with no text inside. Upload a PDF made by your billing software, or take a photo instead.");
     if (!showScanResult({ items: r.items }, `📄 ${file.name} · ${r.items.length} lines read. Please check every line.`, "PDF")) toast("No product lines were found in this PDF. It needs a table with the product name and quantity or rate.");
   } catch (err) { console.error(err); toast(err.message); }
   finally { loading(false); }
 };
 
+function scanPhotoDefault(row) {
+  if (!row.match) return true;
+  const it = inventory.find((i) => i.id === row.match);
+  return !(it && (it.photo || it.photoUrl));
+}
 function renderScanRows() {
   const opts = [...inventory].sort((a, b) => (a.name || "").localeCompare(b.name || ""));
   $("scanItemsBody").innerHTML = scanRows.map((r, k) => `<div class="scan-row ${r.on ? "" : "off"}">
@@ -3181,6 +3192,8 @@ function renderScanRows() {
         <label class="fld"><span>${r.match ? "Stock IN qty" : "Opening stock"}</span><input type="number" min="0" value="${r.qty}" oninput="scanSet(${k},'qty',this.value)"></label>
         <label class="fld"><span>Price (₹)</span><input type="number" min="0" value="${r.price}" oninput="scanSet(${k},'price',this.value)" ${r.match ? "disabled" : ""}></label>
       </div>
+      ${r.photo ? `<label class="scan-photo"><img src="${escapeHTML(r.photoUrl || "")}" alt="">
+        <span><input type="checkbox" ${r.usePhoto ? "checked" : ""} onchange="scanSet(${k},'usePhoto',this.checked)"> ${r.match && !scanPhotoDefault({ match: r.match }) ? "📷 Replace the product's photo with this one" : "📷 Save this photo with the product"}</span></label>` : ""}
       <div class="hint">${r.match ? "Adds the quantity to this product as Stock IN. Its price is not changed." : "A new product will be added with this opening stock."}</div>
     </div></div>`).join("");
   const n = scanRows.filter((r) => r.on).length;
@@ -3189,23 +3202,31 @@ function renderScanRows() {
 }
 window.scanSet = (k, f, v) => {
   const r = scanRows[k]; if (!r) return;
-  if (f === "on") r.on = !!v; else if (f === "qty" || f === "price") r[f] = Math.max(0, Number(v) || 0); else r[f] = v;
+  if (f === "on") r.on = !!v; else if (f === "usePhoto") r.usePhoto = !!v; else if (f === "qty" || f === "price") r[f] = Math.max(0, Number(v) || 0); else r[f] = v;
+  if (f === "match" && r.photo) r.usePhoto = scanPhotoDefault(r);
   if (f === "on" || f === "match") renderScanRows();
   else { const n = scanRows.filter((x) => x.on).length; $("scanSaveBtn").innerText = `Add ${n} to inventory`; }
 };
-window.closeScanItems = () => { $("scanItemsModal").classList.remove("open"); scanRows = []; };
+window.closeScanItems = () => { $("scanItemsModal").classList.remove("open"); scanRows.forEach((r) => { if (r.photoUrl) try { URL.revokeObjectURL(r.photoUrl); } catch (e) {} }); scanRows = []; };
 window.saveScanItems = async function () {
   const rows = scanRows.filter((r) => r.on);
   if (!rows.length) return toast("Tick at least one line");
   const bad = rows.find((r) => !r.match && !normalizeString(r.name));
   if (bad) return toast("Every new product needs a name");
   const user = displayName || contactOf(currentUser) || "Unknown";
-  let added = 0, stocked = 0;
+  let added = 0, stocked = 0, pics = 0;
+  // small copy with the product, large copy in itemPhotos (the same as taking a photo by hand)
+  const savePhoto = async (id, p) => {
+    await updateDoc(doc(db, "companies", companyID, "inventory", id), { photo: p.thumb });
+    try { await setDoc(doc(db, "companies", companyID, "itemPhotos", id), { img: p.full, updatedAt: serverTimestamp() }); } catch (e) { console.warn("large photo not saved", e); }
+    pics++;
+  };
   try {
     loading(true);
     for (const r of rows) {
+      const pic = r.photo && r.usePhoto ? await makeItemPhoto(r.photo).catch((e) => { console.warn(e); return null; }) : null;
       if (r.match) {
-        if (!(r.qty > 0)) continue;
+        if (!(r.qty > 0)) { if (pic) { await savePhoto(r.match, pic); scanRows = scanRows.filter((x) => x !== r); } continue; }
         const ref = doc(db, "companies", companyID, "inventory", r.match);
         await runTransaction(db, async (tx) => {
           const snap = await tx.get(ref);
@@ -3214,19 +3235,21 @@ window.saveScanItems = async function () {
           tx.update(ref, { qty: (Number(d.qty) || 0) + r.qty });
           tx.set(doc(collection(db, "companies", companyID, "history")), { action: `STOCK IN (${scanSource})`, qty: r.qty, item: d.name, itemId: r.match, user, time: serverTimestamp() });
         });
+        if (pic) await savePhoto(r.match, pic);
         stocked++; scanRows = scanRows.filter((x) => x !== r);
       } else {
         const ref = await addDoc(collection(db, "companies", companyID, "inventory"), {
           name: normalizeString(r.name), category: normalizeString(r.category) || "General", size: normalizeString(r.size) || "-", unit: normalizeString(r.unit) || "-",
-          qty: r.qty, hold: 0, broken: 0, photoUrl: "", photo: "", price: r.price, minQty: 5,
+          qty: r.qty, hold: 0, broken: 0, photoUrl: "", photo: pic ? pic.thumb : "", price: r.price, minQty: 5,
           ...(r.supplier ? { supplier: r.supplier } : {}), createdBy: currentUser.uid, createdAt: serverTimestamp()
         });
+        if (pic) { try { await setDoc(doc(db, "companies", companyID, "itemPhotos", ref.id), { img: pic.full, updatedAt: serverTimestamp() }); } catch (e) { console.warn("large photo not saved", e); } pics++; }
         if (r.qty > 0) await addDoc(collection(db, "companies", companyID, "history"), { action: `STOCK IN (new product, ${scanSource})`, qty: r.qty, item: normalizeString(r.name), itemId: ref.id, user, time: serverTimestamp() });
         added++; scanRows = scanRows.filter((x) => x !== r);
       }
     }
     window.closeScanItems();
-    toast(`Done: ${added} new product(s) added, ${stocked} product(s) got Stock IN`);
+    toast(`Done: ${added} new product(s) added, ${stocked} product(s) got Stock IN` + (pics ? `, ${pics} photo(s) saved` : ""));
   } catch (err) { console.error(err); toast(err.message + (added + stocked ? ` (${added + stocked} line(s) were saved and removed from this list)` : "")); renderScanRows(); }
   finally { loading(false); }
 };
@@ -3336,12 +3359,15 @@ window.outScanPdf = async function (input) {
   if (file.size > 15 * 1024 * 1024) return toast("This PDF is too big. Use a PDF under 15 MB, or split it into parts.");
   try {
     loading(true);
+    let local = null;
+    try { local = await pdfItems(file); } catch (e) { console.warn(e); }
+    if (local && local.cards && showOutScan({ items: local.items }, `📄 ${file.name} · ${local.items.length} products. Please check every line.`, "PDF")) return;
     if (await enquiry.aiOn()) {
       const r = await enquiry.readPdf(await fileBase64(file), outPrompt("This PDF"), 8000);
       if (!showOutScan(r, "📄 " + file.name, "PDF")) toast("No products could be read from this PDF.");
       return;
     }
-    const r = await pdfItems(file);
+    const r = local || await pdfItems(file);
     if (r.scanned) return toast("This PDF is a scanned picture with no text inside. Upload a PDF made by your billing software, or take a photo instead.");
     if (!showOutScan({ items: r.items }, `📄 ${file.name} · ${r.items.length} lines read. Please check every line.`, "PDF")) toast("No product lines were found in this PDF. It needs a table with the product name and quantity or rate.");
   } catch (err) { console.error(err); toast(err.message); }

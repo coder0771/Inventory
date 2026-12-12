@@ -239,6 +239,76 @@ export function parseOcrLines(lines) {
   out.forEach((r) => { const same = merged.find((m) => m.name.toLowerCase() === r.name.toLowerCase() && m.size === r.size && m.price === r.price); if (same) same.qty += r.qty; else merged.push(r); });
   return merged;
 }
+/* 🖼 CATALOGUE / PROFORMA PDFs: one product per box with its photo beside it (name, size, quantity, finish).
+   The text at the same height as a photo belongs to that photo. Inside a box, words that repeat in every box
+   (the brand, "PRE", the box type) are not the name; the line that is different in every box is the name. */
+const GRADE_RE = /^(pre|premium|std|standard|eco|economy|com|commercial|exp|export|1st|first|2nd|second|3rd|third|a|b)$/i;
+const LABEL_RE = /:\s*$|^(no|date|city|party name|remark|approx weight|page|sr\.?\s*no|particulars|description)\b|^item\s*desc/i;
+export function parseCards(items, images) {
+  const pics = images.filter((im) => im.w >= 30 && im.h >= 20);
+  if (pics.length < 2) return null;
+  const cards = pics.map((im) => ({ im, items: [] }));
+  items.forEach((it) => {
+    const t = String(it.str || "").trim();
+    if (!t) return;
+    const yc = it.y + it.h * 0.35, xc = it.x + (it.w || 0) / 2;
+    let best = null, bd = Infinity;
+    cards.forEach((c) => {
+      const im = c.im;
+      if (im.page !== it.page) return;
+      const pad = Math.max(8, im.h * 0.3);
+      if (yc < im.y - pad || yc > im.y + im.h + pad) return;
+      const d = Math.abs(xc - (im.x + im.w / 2));
+      if (d < bd) { bd = d; best = c; }
+    });
+    if (best) best.items.push({ ...it, str: t });
+  });
+  const used = cards.filter((c) => c.items.some((i) => /[a-z]{2,}/i.test(i.str)));
+  if (used.length < 2) return null;
+  // phrases of each box (pieces close together on one line join)
+  used.forEach((c) => { c.phrases = toLines(c.items).flatMap((l) => l.cells.map((cell) => {
+    const src = c.items.filter((i) => Math.abs(i.y - l.y) < 4 && i.x >= cell.x - 1 && i.x <= cell.x2 + 1);
+    return { text: cell.text, h: Math.max(...src.map((i) => i.h), 0) || 10, font: (src[0] && src[0].font) || "" };
+  })); });
+  const key = (t) => t.toLowerCase().replace(/\s+/g, " ").trim();
+  const freq = {};
+  used.forEach((c) => new Set(c.phrases.map((p) => key(p.text))).forEach((k) => (freq[k] = (freq[k] || 0) + 1)));
+  const many = used.length >= 3;
+  const rows = used.map((c) => {
+    let size = "", unit = "", per = 0, words = [];
+    const nums = [];
+    c.phrases.forEach((p) => {
+      const t = p.text;
+      if (LABEL_RE.test(t) || SKIP.test(t)) return;
+      if (/^[₹rs.\s]*\d[\d,]*(\.\d+)?$/i.test(t)) return nums.push({ v: num(t), h: p.h, dec: /\.\d/.test(t) });
+      const m = t.match(SIZE_RE);
+      if (m && !size) {
+        size = m[1].replace(/\s+/g, "");
+        const pc = t.match(/\(?\s*(\d+)\s*(pcs?|pieces?|nos)\s*\)?/i); if (pc) per = Number(pc[1]);
+        const rest = t.replace(m[0], "").replace(/\(?\s*\d+\s*(pcs?|pieces?|nos)\s*\)?/i, "").trim();
+        if (/[a-z]{2,}/i.test(rest)) words.push({ text: rest, h: p.h, font: p.font });
+        return;
+      }
+      if (GRADE_RE.test(t)) return;
+      if (/\bbox(es)?\b/i.test(t)) unit = "box";
+      words.push({ text: t, h: p.h, font: p.font });
+    });
+    // the quantity is the whole number written biggest; a number with paise is the rate
+    const ints = nums.filter((n) => Number.isInteger(n.v) && n.v > 0 && !n.dec).sort((a, b) => b.h - a.h);
+    const qty = ints.length ? ints[0].v : 0, rate = nums.find((n) => n !== ints[0] && n.v > 0);
+    // the name: the line least repeated in other boxes (then the longest)
+    // (when two lines are equally rare, the one in the box's least used font - usually bold - is the name)
+    const fontUse = {}; words.forEach((w) => (fontUse[w.font] = (fontUse[w.font] || 0) + 1));
+    const cand = words.map((w) => ({ ...w, f: freq[key(w.text)] || 1, fu: fontUse[w.font] || 1 }));
+    const pick = [...cand].sort((a, b) => a.f - b.f || a.fu - b.fu || b.text.length - a.text.length)[0];
+    const name = pick ? pick.text : "";
+    const common = (w) => many && w.f >= used.length * 0.8;
+    const cat = [...new Set(cand.filter((w) => w !== pick && !common(w) && !/\bbox(es)?\b/i.test(w.text)).map((w) => w.text))].join(" ");
+    if (unit && per) unit = `box (${per} pcs)`;
+    return { name, size, unit, category: cat, qty, price: rate ? rate.v : 0, stockName: "", img: c.im.idx };
+  }).filter((r) => r.name && /[a-z]{2,}/i.test(r.name));
+  return rows.length >= 2 ? rows : null;
+}
 /* </pdfpure> */
 
 // a PDF file -> { items, pages, scanned }
@@ -248,17 +318,68 @@ export async function pdfItems(file, maxPages = 30) {
   let doc;
   try { doc = await lib.getDocument({ data: buf }).promise; }
   catch (e) { throw new Error(/password/i.test(e.message || "") ? "This PDF is locked with a password. Remove the password and try again." : "This file could not be opened as a PDF."); }
-  const items = [];
+  const items = [], images = [], pageOf = {};
   let chars = 0;
   for (let p = 1; p <= Math.min(doc.numPages, maxPages); p++) {
     const page = await doc.getPage(p), tc = await page.getTextContent();
+    pageOf[p] = page;
     tc.items.forEach((i) => {
       if (!i.str) return;
       chars += i.str.trim().length;
-      items.push({ str: i.str, x: i.transform[4], y: i.transform[5], w: i.width || i.str.length * Math.abs(i.transform[0]) * 0.5, h: Math.abs(i.transform[3]) || 10, page: p });
+      items.push({ str: i.str, x: i.transform[4], y: i.transform[5], w: i.width || i.str.length * Math.abs(i.transform[0]) * 0.5, h: Math.abs(i.transform[3]) || 10, page: p, font: i.fontName || "" });
     });
+    // where each picture is drawn on the page
+    try { (await pageImages(lib, page)).forEach((im) => images.push({ ...im, page: p, idx: images.length })); } catch (e) { console.warn("pictures in the PDF could not be found", e); }
   }
   const pages = doc.numPages;
+  let rows = null, photos = 0;
+  if (chars >= 20) rows = parseCards(items, images);
+  if (rows) {
+    // the photo of every product, ready to save with it
+    for (const r of rows) {
+      const im = images[r.img];
+      try { r.photo = await imageFile(pageOf[im.page], im.name); if (r.photo) photos++; } catch (e) { console.warn("photo could not be taken from the PDF", e); }
+      delete r.img;
+    }
+  } else rows = chars < 20 ? [] : parseLines(toLines(items));
   try { doc.destroy(); } catch (e) {}
-  return { items: chars < 20 ? [] : parseLines(toLines(items)), pages, scanned: chars < 20 };
+  return { items: rows, pages, scanned: chars < 20, photos, cards: photos > 0 };
+}
+// pictures drawn on a page: name and box (in the same units as the text positions)
+async function pageImages(lib, page) {
+  const ops = await page.getOperatorList(), O = lib.OPS, out = [];
+  let m = [1, 0, 0, 1, 0, 0];
+  const stack = [], mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+  ops.fnArray.forEach((fn, k) => {
+    const a = ops.argsArray[k];
+    if (fn === O.save) stack.push(m);
+    else if (fn === O.restore) m = stack.pop() || m;
+    else if (fn === O.transform) m = mul(m, a);
+    else if ((fn === O.paintImageXObject || fn === O.paintJpegXObject) && typeof a[0] === "string") {
+      const xs = [m[4], m[4] + m[0], m[4] + m[2], m[4] + m[0] + m[2]], ys = [m[5], m[5] + m[1], m[5] + m[3], m[5] + m[1] + m[3]];
+      out.push({ name: a[0], x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) });
+    }
+  });
+  return out;
+}
+// one picture of the PDF -> a JPEG file (at most 1600 px), for the product photo
+async function imageFile(page, name) {
+  const store = name.startsWith("g_") ? page.commonObjs : page.objs;
+  const obj = await new Promise((res) => { try { const v = store.get(name, res); if (v) res(v); } catch (e) { try { store.get(name, res); } catch (e2) { res(null); } } });
+  if (!obj || !obj.width) return null;
+  const W = obj.width, H = obj.height, k = Math.min(1, 1600 / Math.max(W, H));
+  const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k));
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  if (obj.bitmap) g.drawImage(obj.bitmap, 0, 0, c.width, c.height);
+  else if (obj.data) {
+    const full = document.createElement("canvas"); full.width = W; full.height = H;
+    const fg = full.getContext("2d"), id = fg.createImageData(W, H), d = id.data, src = obj.data;
+    if (obj.kind === 3) d.set(src.subarray ? src.subarray(0, d.length) : src.slice(0, d.length));
+    else if (obj.kind === 2) for (let i = 0, j = 0; i < W * H; i++, j += 3) { d[i * 4] = src[j]; d[i * 4 + 1] = src[j + 1]; d[i * 4 + 2] = src[j + 2]; d[i * 4 + 3] = 255; }
+    else { const rowBytes = (W + 7) >> 3; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = (src[y * rowBytes + (x >> 3)] >> (7 - (x & 7))) & 1 ? 255 : 0, i = (y * W + x) * 4; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; } }
+    fg.putImageData(id, 0, 0);
+    g.drawImage(full, 0, 0, c.width, c.height);
+  } else return null;
+  const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.88));
+  return blob ? new File([blob], name + ".jpg", { type: "image/jpeg" }) : null;
 }

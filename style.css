@@ -1436,3 +1436,8 @@ body:has(#formModal.open) #toast { pointer-events: none; }
 .out-avail { font-size: .85em; color: var(--muted, #64748b); }
 .out-avail.bad { color: #dc2626; font-weight: 600; }
 .scan-row.need { border-color: #f59e0b; }
+
+/* 🖼 product photo taken from the PDF */
+.scan-photo { display: flex; align-items: center; gap: 10px; margin-top: 8px; cursor: pointer; font-size: .9em; }
+.scan-photo img { width: 96px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border, #e2e8f0); flex: none; background: #fff; }
+.scan-photo span { display: flex; align-items: center; gap: 6px; }
