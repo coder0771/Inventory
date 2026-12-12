@@ -5,7 +5,8 @@
 // No business logic lives here: every action calls the existing functions.
 // =====================================================================
 
-import { initTheme } from "./theme.js?v=20261212-5";
+import { initTheme } from "./theme.js?v=20261212-6";
+import { fastMoving } from "./shop.js?v=20261212-6";
 /* <uipure> */
 const DAYMS = 86400000;
 export const isIn = (a) => /^STOCK IN/.test(a || "");
@@ -168,6 +169,15 @@ export function initUI(ctx) {
       <div class="stat-ic">${ic(icon)}</div>
       <div class="stat-body"><div class="stat-label">${label}</div><div class="stat-val">${value}</div>${sub ? `<div class="stat-sub">${sub}</div>` : ""}
       ${trend ? `<div class="stat-trend ${trend.up ? "up" : "down"}">${ic(trend.up ? "trending-up" : "trending-down")}<span>${trend.text}</span></div>` : ""}</div></div>`;
+  // 🔥 owner: the best seller of the last 30 days (opens Reports → Fast moving)
+  function bestSellerCard(S, now) {
+    const top = fastMoving(S.inventory, S.history, 30, now)[0];
+    const name = top ? top.item.name + (top.item.size && top.item.size !== "-" ? " " + top.item.size : "") : "";
+    const sub = top ? `${num(top.sold)} sold in 30 days` + (top.daysLeft !== null && top.daysLeft <= 15 ? ` · lasts ${top.daysLeft} days` : "") : "no sales in 30 days";
+    return `<button type="button" class="stat-card tone-orange stat-link" onclick="UI.open(() => SH.open('fast'))" title="Reports → Fast moving">
+      <div class="stat-ic">${ic("zap")}</div>
+      <div class="stat-body"><div class="stat-label">Best Seller</div><div class="stat-val stat-name notr" title="${esc(name)}">${top ? esc(name) : "-"}</div><div class="stat-sub">${sub}</div></div></button>`;
+  }
   function renderDashboard() {
     const el = $("dashBody"); if (!el) return;
     const S = st(), admin = isAdmin(), now = Date.now(), s = stats(S.inventory, S.history, now);
@@ -180,7 +190,8 @@ export function initUI(ctx) {
       + card("circle-pause", "amber", "Stock on Hold", num(s.hold), "kept for customers")
       + card("package-x", "red", "Broken Stock", num(s.broken), "damaged boxes")
       + card("indian-rupee", "dark", "Total Inventory Value", short(s.value), "stock + hold × price")
-      + (admin ? card("refresh-cw", "blue", "Today's Transactions", num(s.today), "stock movements today", trend) : "");
+      + (admin ? card("refresh-cw", "blue", "Today's Transactions", num(s.today), "stock movements today", trend) : "")
+      + (admin ? bestSellerCard(S, now) : "");
     // charts
     const mv = $("chartMove");
     if (mv) mv.innerHTML = admin ? moveChart(S.history, V.range, now) : `<p class="hint">Stock movement is visible to the owner.</p>`;

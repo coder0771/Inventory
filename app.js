@@ -13,14 +13,14 @@ import {
   getFirestore, collection, doc, addDoc, setDoc, getDoc, updateDoc, deleteDoc,
   getDocs, query, where, orderBy, serverTimestamp, onSnapshot, runTransaction, writeBatch, deleteField
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import { initSuite } from "./suite.js?v=20261212-5";
-import { initEnquiry, compressImage, claudeCall, AI_DEFAULT_MODEL } from "./enquiry.js?v=20261212-5";
-import { initI18n } from "./i18n.js?v=20261212-5";
-import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261212-5";
-import { initMarketing } from "./marketing.js?v=20261212-5";
-import { initUI, stockStatus } from "./ui.js?v=20261212-5";
-import { initStudio } from "./studio.js?v=20261212-5";
-import { pdfItems, parseOcrLines } from "./pdfstock.js?v=20261212-5";
+import { initSuite } from "./suite.js?v=20261212-6";
+import { initEnquiry, compressImage, claudeCall, AI_DEFAULT_MODEL } from "./enquiry.js?v=20261212-6";
+import { initI18n } from "./i18n.js?v=20261212-6";
+import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_DEFAULTS, deadStock } from "./shop.js?v=20261212-6";
+import { initMarketing } from "./marketing.js?v=20261212-6";
+import { initUI, stockStatus } from "./ui.js?v=20261212-6";
+import { initStudio } from "./studio.js?v=20261212-6";
+import { pdfItems, parseOcrLines } from "./pdfstock.js?v=20261212-6";
 
 const firebaseConfig = {
   apiKey: "AIzaSyA5T82D_9QzJZjCRS7_xU47TQJ9a8RKpOo",

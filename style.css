@@ -1441,3 +1441,16 @@ body:has(#formModal.open) #toast { pointer-events: none; }
 .scan-photo { display: flex; align-items: center; gap: 10px; margin-top: 8px; cursor: pointer; font-size: .9em; }
 .scan-photo img { width: 96px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border, #e2e8f0); flex: none; background: #fff; }
 .scan-photo span { display: flex; align-items: center; gap: 6px; }
+
+/* 🔥 fast moving stock */
+.fm-up { color: #16a34a; font-weight: 700; white-space: nowrap; }
+.fm-down { color: #dc2626; font-weight: 700; white-space: nowrap; }
+.fm-same { color: var(--muted, #64748b); white-space: nowrap; }
+.fm-table tr.fm-hot td { background: rgba(220, 38, 38, .06); }
+.fm-soon { border-left: 4px solid #f59e0b; flex-wrap: wrap; gap: 10px; }
+.fm-soon > div:first-child { flex: 1 1 220px; min-width: 0; }
+.fm-soon .task-title, .fm-soon .task-meta { white-space: normal; overflow-wrap: anywhere; }
+.stat-card.stat-link { cursor: pointer; text-align: left; font: inherit; color: inherit; width: 100%; }
+.stat-card.stat-link:hover { transform: translateY(-2px); }
+.stat-val.stat-name { font-size: 1.1rem; white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; max-width: 100%; }
+.stat-card.stat-link .stat-body { min-width: 0; }

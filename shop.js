@@ -82,6 +82,29 @@ export function deadStock(items, history, days, now) {
     return { item: i, sold, days: since ? Math.floor((now - since) / DAY) : null };
   }).filter((r) => r.days === null || r.days >= days).sort((a, b) => (b.days ?? 1e9) - (a.days ?? 1e9));
 }
+// 🔥 fast moving stock (the opposite of dead stock): what sold the most in the last <days> days,
+// how fast it goes (per day), how many days the stock will last, and the change from the <days> before
+export function fastMoving(items, history, days, now) {
+  const from = now - days * DAY, before = from - days * DAY, byId = {}, byName = {};
+  (items || []).forEach((i) => { byId[i.id] = i; byName[String(i.name || "").trim().toLowerCase()] = byName[String(i.name || "").trim().toLowerCase()] || i; });
+  const rows = {};
+  (history || []).forEach((h) => {
+    if (!/^(STOCK OUT|FINAL OUT)/.test(h.action || "")) return;
+    const t = h.ms || 0, q = Number(h.qty) || 0;
+    if (t < before || t > now || q <= 0) return;
+    const it = (h.itemId && byId[h.itemId]) || (!h.itemId && byName[String(h.item || "").trim().toLowerCase()]);
+    if (!it) return;
+    const r = rows[it.id] || (rows[it.id] = { item: it, sold: 0, times: 0, prev: 0, last: 0, dayset: {} });
+    if (t >= from) { r.sold += q; r.times++; r.last = Math.max(r.last, t); r.dayset[Math.floor(t / DAY)] = 1; } else r.prev += q;
+  });
+  return Object.values(rows).filter((r) => r.sold > 0).map((r) => {
+    const perDay = r.sold / days, stock = Number(r.item.qty) || 0;
+    return { item: r.item, sold: r.sold, times: r.times, saleDays: Object.keys(r.dayset).length, prev: r.prev, last: r.last, perDay,
+      value: r.sold * (Number(r.item.price) || 0), stock, daysLeft: perDay > 0 ? Math.floor(stock / perDay) : null,
+      // enough for about one month at this speed
+      suggest: Math.max(0, Math.ceil(perDay * 30 - stock)) };
+  }).sort((a, b) => b.sold - a.sold || b.value - a.value);
+}
 export function reorderList(items) {
   return (items || []).filter((i) => (Number(i.minQty) || 0) > 0 && (Number(i.qty) || 0) <= (Number(i.minQty) || 0))
     .map((i) => ({ item: i, suggest: Math.max(1, (Number(i.minQty) || 0) * 2 - (Number(i.qty) || 0)) }));
@@ -215,7 +238,7 @@ export function initShop(ctx) {
   let credits = [], creditMeta = {};
   let lunches = []; // 🍱 lunch breaks of the last 30 days (owner)
   let unsub = [];
-  const V = { tab: "reorder", deadDays: null, credFilter: "", credKey: null, dayMs: Date.now(), hoursY: new Date().getFullYear(), hoursM: new Date().getMonth() + 1,
+  const V = { tab: "reorder", deadDays: null, fastDays: 30, fastSort: "qty", credFilter: "", credKey: null, dayMs: Date.now(), hoursY: new Date().getFullYear(), hoursM: new Date().getMonth() + 1,
     hoursUid: null, dayData: null, hoursData: null, reorder: {} };
   const calc = { itemId: "", areas: [{ l: "", w: "", unit: "ft", qty: 1, kind: "Floor" }], minus: "", wastage: null, L: "", W: "", unit: "mm", pcs: "", boxSqft: "", price: "" };
 
@@ -392,7 +415,7 @@ export function initShop(ctx) {
   /* =====================================================================
      📊 SHOP REPORTS (owner)
      ===================================================================== */
-  const TABS = [["reorder", "🔁 Reorder"], ["dead", "💤 Dead stock"], ["godown", "🏬 Godowns"], ["credit", "📒 Udhaar"], ["day", "📊 Day report"], ["hours", "⏱ Hours & late"], ["settings", "⚙ Shop settings"]];
+  const TABS = [["reorder", "🔁 Reorder"], ["fast", "🔥 Fast moving"], ["dead", "💤 Dead stock"], ["godown", "🏬 Godowns"], ["credit", "📒 Udhaar"], ["day", "📊 Day report"], ["hours", "⏱ Hours & late"], ["settings", "⚙ Shop settings"]];
   function open(tab) {
     if (!isAdmin()) return;
     if (tab) V.tab = tab;
@@ -408,7 +431,7 @@ export function initShop(ctx) {
     if (editing && !force) return;
     editing = false;
     $("shopTabs").innerHTML = TABS.map(([k, l]) => `<button class="stab ${V.tab === k ? "on" : ""}" onclick="SH.go('${k}')">${l}${k === "credit" && remindersDue().length ? ` <span class="badge-low">${remindersDue().length}</span>` : ""}${k === "reorder" && reorderList(st().inventory).length ? ` <span class="badge-low">${reorderList(st().inventory).length}</span>` : ""}</button>`).join("");
-    const views = { reorder: viewReorder, dead: viewDead, godown: viewGodown, credit: viewCredit, day: viewDay, hours: viewHours, settings: viewSettings };
+    const views = { reorder: viewReorder, fast: viewFast, dead: viewDead, godown: viewGodown, credit: viewCredit, day: viewDay, hours: viewHours, settings: viewSettings };
     el.innerHTML = (views[V.tab] || viewReorder)();
     if (V.tab === "day" && !V.dayData) loadDay();
     if (V.tab === "hours" && !V.hoursData) loadHours();
@@ -449,6 +472,54 @@ export function initShop(ctx) {
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done).catch(() => fb());
     else fb();
     function fb() { const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); done(); } catch (e) {} a.remove(); }
+  }
+
+  /* ---------- 🔥 fast moving stock ---------- */
+  const itemTitle = (i) => i.name + (i.size && i.size !== "-" ? " · " + i.size : "");
+  const unitOf = (i) => (i.unit && i.unit !== "-" ? i.unit : "");
+  function fastList() {
+    const list = fastMoving(st().inventory, st().history, V.fastDays, Date.now());
+    return V.fastSort === "value" ? [...list].sort((a, b) => b.value - a.value || b.sold - a.sold) : list;
+  }
+  // will run out within 15 days at the present speed
+  const runningOut = (list) => list.filter((r) => r.daysLeft !== null && r.daysLeft <= 15 && r.suggest > 0);
+  function viewFast() {
+    const days = V.fastDays, list = fastList(), soon = runningOut(list);
+    const total = list.reduce((s, r) => s + r.sold, 0), value = list.reduce((s, r) => s + r.value, 0);
+    const medal = (k) => (k === 0 ? "🥇" : k === 1 ? "🥈" : k === 2 ? "🥉" : k + 1);
+    const trend = (r) => { if (!r.prev) return `<span class="chip chip-green">New</span>`; const p = Math.round(((r.sold - r.prev) / r.prev) * 100);
+      return p >= 10 ? `<span class="fm-up">▲ ${p}%</span>` : p <= -10 ? `<span class="fm-down">▼ ${-p}%</span>` : `<span class="fm-same">= ${p > 0 ? "+" : ""}${p}%</span>`; };
+    const left = (r) => r.daysLeft === null ? "-" : r.stock <= 0 ? `<span class="chip chip-red">Out of stock</span>`
+      : r.daysLeft <= 7 ? `<span class="chip chip-red">⚠️ ${r.daysLeft} days</span>` : r.daysLeft <= 15 ? `<span class="chip chip-yellow">${r.daysLeft} days</span>` : `${r.daysLeft} days`;
+    const per = (r) => (r.perDay >= 10 ? Math.round(r.perDay) : Math.round(r.perDay * 10) / 10);
+    return `<div class="suite-bar">Sold in the last <select onchange="SH.fastDays(this.value)">${[7, 15, 30, 60, 90].map((d) => `<option value="${d}" ${d === days ? "selected" : ""}>${d}</option>`).join("")}</select> days
+      · Sort by <select onchange="SH.fastSort(this.value)"><option value="qty" ${V.fastSort === "qty" ? "selected" : ""}>Quantity sold</option><option value="value" ${V.fastSort === "value" ? "selected" : ""}>Sales value</option></select>
+      ${list.length ? `<span class="chip chip-green">Items: ${list.length}</span> <span class="chip">Sold: ${total}</span> <span class="chip">Sales value: ${inr(value)}</span>` : ""}</div>` +
+      (list.length ? `${soon.length ? `<div class="task-card fm-soon"><div><div class="task-title">⚠️ ${soon.length} fast item(s) will run out within 15 days</div>
+          <div class="task-meta">Order enough for about one month at the present speed.</div></div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap"><button class="auth-btn" style="background:#25D366" onclick="SH.fastOrder()">💬 Send order on WhatsApp</button><button class="auth-btn" onclick="SH.fastCopy()">📋 Copy order list</button></div></div>` : ""}
+        <div class="table-wrap"><table class="stable fm-table"><thead><tr><th>#</th><th>Item</th><th>Sold</th><th>Per day</th><th>Sales</th><th>In stock</th><th>Lasts</th><th>Change</th></tr></thead><tbody>${list.map((r, k) =>
+        `<tr${r.daysLeft !== null && r.daysLeft <= 7 ? ' class="fm-hot"' : ""}><td data-l="#"><b>${medal(k)}</b></td><td data-l="Item" class="notr">${esc(itemTitle(r.item))}</td>
+        <td data-l="Sold"><b>${r.sold}</b> ${esc(unitOf(r.item))}</td><td data-l="Per day">${per(r)}</td>
+        <td data-l="Sales" title="Number of times it was sold">${r.times}× · ${inr(r.value)}</td><td data-l="In stock">${r.stock}</td><td data-l="Lasts">${left(r)}</td><td data-l="Change">${trend(r)}</td></tr>`).join("")}</tbody></table></div>
+        <p class="hint">Counted from STOCK OUT / FINAL OUT and invoice stock deductions. "Lasts" = stock ÷ sold per day. "Change" compares with the ${days} days before. Keep these items well stocked: they bring in the most sales.</p>
+        <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap"><button class="auth-btn" style="background:#25D366" onclick="SH.fastShare()">📣 Share best sellers on WhatsApp</button></div>`
+        : `<p class="hint">Nothing was sold in the last ${days} days. Sales appear here from Stock Out, Final Out and invoices.</p>`);
+  }
+  const fastDays = (v) => { V.fastDays = +v || 30; render(true); };
+  const fastSort = (v) => { V.fastSort = v === "value" ? "value" : "qty"; render(true); };
+  function fastOrderText() {
+    const soon = runningOut(fastList());
+    const lines = soon.map((r, i) => `${i + 1}. ${r.item.name}${r.item.size && r.item.size !== "-" ? " (" + r.item.size + ")" : ""} – ${r.suggest} ${unitOf(r.item) || "boxes"}${r.item.supplier ? " [" + r.item.supplier + "]" : ""}`);
+    return { n: lines.length, phone: soon.length && soon.every((r) => r.item.supplierPhone && r.item.supplierPhone === soon[0].item.supplierPhone) ? soon[0].item.supplierPhone : "",
+      text: `Namaste ji,\nPlease send the following order for ${st().companyName || "our shop"}:\n\n${lines.join("\n")}\n\nPlease confirm the rate and delivery date. Thank you.` };
+  }
+  function fastOrder() { const o = fastOrderText(); if (!o.n) return toast("Nothing is running out"); waOpen(o.phone, o.text); }
+  function fastCopy() { const o = fastOrderText(); if (!o.n) return toast("Nothing is running out"); copy(o.text); }
+  function fastShare() {
+    const list = fastList().filter((r) => r.stock > 0).slice(0, 10);
+    if (!list.length) return toast("Nothing in stock to share");
+    waOpen("", `🔥 Best sellers at ${st().companyName || "our showroom"}!\n\n` + list.map((r, i) => `${i + 1}. ${r.item.name}${r.item.size && r.item.size !== "-" ? " (" + r.item.size + ")" : ""}`).join("\n") + `\n\nOur customers' favourites, in stock now. Visit us or reply for the price.`);
   }
 
   /* ---------- 💤 dead stock ---------- */
@@ -933,7 +1004,7 @@ export function initShop(ctx) {
   window.SH = {
     open, close, go, openCalc, closeCalc, cpick: (v) => pickCalcItem(v), cset, carea: (i, k, v) => { careaSet(i, k, v); if (k === "kind" || k === "unit") renderCalc(); },
     cadd: caddArea, cdel: cdelArea, ctoQuote, cshare,
-    typing: () => { editing = true; }, rqty, rsend, rcopy, deadDays, deadShare,
+    typing: () => { editing = true; }, rqty, rsend, rcopy, deadDays, deadShare, fastDays, fastSort, fastOrder, fastCopy, fastShare,
     cgive, creceive, cremind, cstate, cfilter, csearch, cdelEntry, cancelForm,
     dayAt, dayShare, dayPrint, hm: hmSet, hu, saveSet, esReset, empShift,
     openNotes, closeNotes, noteKind
