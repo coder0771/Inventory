@@ -1845,6 +1845,7 @@ function renderInventory(list) {
       <td data-l="Action"><div class="row-act">
         <button class="edit-btn main-nav" onclick="editItem('${id}')" title="Stock IN / OUT / HOLD / RELEASE / Broken"><svg class="ic"><use href="#i-arrow-left-right"/></svg>Update</button>
         <button class="icon-btn sm" onclick="UI.details('${id}')" title="Details"><svg class="ic"><use href="#i-eye"/></svg></button>
+        <button class="icon-btn sm" onclick="shareItemWhatsApp('${id}')" title="Share this product and its photo on WhatsApp" aria-label="Share on WhatsApp"><svg class="ic" viewBox="0 0 24 24" fill="#25D366" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.3-.15-1.263-.465-2.403-1.485-.888-.795-1.484-1.77-1.66-2.07-.174-.3-.019-.465.13-.615.136-.135.301-.345.451-.523.146-.181.194-.301.297-.496.1-.21.049-.375-.025-.524-.075-.15-.672-1.62-.922-2.206-.24-.584-.487-.51-.672-.51-.172-.015-.371-.015-.571-.015-.2 0-.523.074-.797.359-.273.3-1.045 1.02-1.045 2.475s1.07 2.865 1.219 3.075c.149.18 2.095 3.195 5.076 4.483.709.3 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg></button>
         ${admin ? `<button class="icon-btn sm danger" onclick="deleteItemById('${id}')" title="Delete Item"><svg class="ic"><use href="#i-trash-2"/></svg></button>` : ""}
       </div></td>
     </tr>`;
@@ -3489,6 +3490,49 @@ window.viewPhoto = async function (id) {
   } catch (e) { /* the small photo stays */ }
 };
 window.closePhotoModal = () => $("photoModal").classList.remove("open");
+
+/* ---------- 💬 SHARE A PRODUCT AND ITS PHOTO ON WHATSAPP ----------
+   On a phone the share sheet opens with the photo and the details already attached: pick WhatsApp, then a contact or group.
+   Where the browser cannot share a photo (some computers), WhatsApp opens with the details as a message instead. */
+window.shareItemWhatsApp = async function (id) {
+  const it = inventory.find((x) => x.id === id);
+  if (!it) return;
+  const shop = (typeof companyData !== "undefined" && companyData && companyData.companyName) || "";
+  // only the shop name, the product name and its size are shared (no price, stock or category)
+  const text = [
+    shop ? `*${shop}*` : "",
+    `*${it.name}*`,
+    it.size && it.size !== "-" ? `Size: ${it.size}` : ""
+  ].filter(Boolean).join("\n");
+  let file = null;
+  try {
+    loading(true);
+    let src = it.photo || it.photoUrl || "";
+    // the full-size photo is better, but do not wait long for it (sharing must start right after the tap)
+    try {
+      const d = await Promise.race([getDoc(doc(db, "companies", companyID, "itemPhotos", id)), new Promise((res) => setTimeout(() => res(null), 2500))]);
+      if (d && d.exists() && d.data().img) src = d.data().img;
+    } catch (e) { /* the small photo is used */ }
+    if (src) {
+      const blob = await (await fetch(src)).blob();
+      const ext = (blob.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
+      file = new File([blob], (it.name || "product").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 40) + "." + ext, { type: blob.type || "image/jpeg" });
+    }
+  } catch (e) { console.warn("photo could not be prepared", e); }
+  finally { loading(false); }
+  try {
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], text, title: it.name });
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === "AbortError") return;   // the person closed the share sheet
+    console.warn("share failed", e);
+  }
+  window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
+  if (file) toast("WhatsApp opened with the details. This device cannot attach the photo automatically; attach it from the product's photo.");
+  else if (!(it.photo || it.photoUrl)) toast("This product has no photo yet, so only the details were shared.");
+};
 
 /* ---------- COMPANY SETTINGS: change the company name, admin password and employee join code (owner / admins) ---------- */
 async function readSecrets() {
