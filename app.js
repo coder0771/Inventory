@@ -3292,8 +3292,18 @@ function outPickLot(row) {
   if (!item) { row.lot = "_"; return; }
   const ch = outLotChoices(item), sh = scanKey(row.shade);
   const byShade = sh && ch.find((c) => c.lot && [c.lot.shade, c.lot.batch].some((v) => scanKey(v) === sh));
-  row.lot = (byShade || ch.find((c) => c.avail >= row.qty) || ch[0] || { id: "_" }).id;
+  const most = ch.reduce((m, c) => (!m || c.avail > m.avail ? c : m), null);
+  row.lot = (byShade || ch.find((c) => c.avail >= row.qty) || most || { id: "_" }).id;
 }
+// the bill can ask for more than we have: only what is in stock goes out
+const outTake = (row) => Math.max(0, Math.min(row.qty, outAvail(row)));
+const outAvailText = (row, item) => {
+  const a = outAvail(row), u = item && item.unit && item.unit !== "-" ? " " + item.unit : "", t = outTake(row);
+  if (!item) return "Not found in your stock. This line will be skipped, or choose the product.";
+  if (a <= 0) return `Nothing in stock here. This line will be skipped.`;
+  if (row.qty > a) return `Bill asks ${row.qty}${u}, only ${a}${u} in stock here → will take ${t}${u} (after: ${a - t}${u}).`;
+  return `In stock: ${a}${u} → after: ${a - t}${u}`;
+};
 const outAvail = (row) => { const item = inventory.find((i) => i.id === row.match); if (!item) return 0; const c = outLotChoices(item).find((x) => x.id === row.lot); return c ? c.avail : 0; };
 function showOutScan(r, note, source) {
   outSource = source || "photo";
@@ -3303,8 +3313,8 @@ function showOutScan(r, note, source) {
     const row = { name: normalizeString(x.name), size: normalizeString(x.size), unit: normalizeString(x.unit), qty: Math.max(0, Math.round(Number(x.qty) || 0)),
       shade: normalizeString(x.shade), stockName: normalizeString(x.stockName) };
     row.match = scanMatch(row) || scanNear(row);
-    row.on = !!row.match && row.qty > 0;
     outPickLot(row);
+    row.on = !!row.match && row.qty > 0 && outAvail(row) > 0;
     return row;
   });
   const cust = normalizeString(r.customer), bill = normalizeString(r.billNo);
@@ -3315,7 +3325,7 @@ function showOutScan(r, note, source) {
   return true;
 }
 function outCount() {
-  const n = outRows.filter((r) => r.on).length;
+  const n = outRows.filter((r) => r.on && r.match && outTake(r) > 0).length;
   $("outScanSaveBtn").innerText = n ? `Take ${n} out of stock` : "Take out of stock";
   $("outScanSaveBtn").disabled = !n;
 }
@@ -3323,7 +3333,7 @@ function renderOutRows() {
   const opts = [...inventory].sort((a, b) => (a.name || "").localeCompare(b.name || ""));
   $("outScanBody").innerHTML = outRows.map((r, k) => {
     const item = inventory.find((i) => i.id === r.match), ch = item ? outLotChoices(item) : [], avail = outAvail(r), unit = item && item.unit && item.unit !== "-" ? " " + escapeHTML(item.unit) : "";
-    const short = item && r.qty > avail;
+    const short = item && (r.qty > avail || avail <= 0);
     return `<div class="scan-row ${r.on ? "" : "off"} ${!item ? "need" : ""}">
     <label class="scan-on"><input type="checkbox" ${r.on ? "checked" : ""} onchange="outSet(${k},'on',this.checked)"></label>
     <div class="scan-fields">
@@ -3334,15 +3344,15 @@ function renderOutRows() {
         ${ch.length > 1 || (ch[0] && ch[0].lot) ? `<label class="fld s2"><span>Shade / batch</span><select onchange="outSet(${k},'lot',this.value)">${ch.map((c) => `<option value="${escapeHTML(c.id)}" ${c.id === r.lot ? "selected" : ""}>${escapeHTML(c.label)} (${c.avail})</option>`).join("")}</select></label>` : ""}
         <label class="fld"><span>Stock OUT qty</span><input type="number" min="0" step="1" value="${r.qty}" oninput="outSet(${k},'qty',this.value)"></label>
       </div>
-      <div class="out-avail ${short ? "bad" : ""}">${!item ? "Not found in your stock. Choose the product, or untick this line." : short ? `Only ${avail}${unit} in stock here. Choose another shade / batch or a smaller quantity.` : `In stock: ${avail}${unit} → after: ${avail - r.qty}${unit}`}</div>
+      <div class="out-avail ${short ? "bad" : ""}">${outAvailText(r, item)}</div>
     </div></div>`; }).join("");
   outCount();
 }
 window.outSet = (k, f, v) => {
   const r = outRows[k]; if (!r) return;
   if (f === "on") r.on = !!v;
-  else if (f === "qty") { r.qty = Math.max(0, Math.round(Number(v) || 0)); const el = $("outScanBody").children[k]; if (el) { const a = outAvail(r), it = inventory.find((i) => i.id === r.match), u = it && it.unit && it.unit !== "-" ? " " + it.unit : "", d = el.querySelector(".out-avail");
-    if (d && it) { d.classList.toggle("bad", r.qty > a); d.innerText = r.qty > a ? `Only ${a}${u} in stock here. Choose another shade / batch or a smaller quantity.` : `In stock: ${a}${u} → after: ${a - r.qty}${u}`; } } return outCount(); }
+  else if (f === "qty") { r.qty = Math.max(0, Math.round(Number(v) || 0)); const el = $("outScanBody").children[k]; if (el) { const a = outAvail(r), it = inventory.find((i) => i.id === r.match), d = el.querySelector(".out-avail");
+    if (d && it) { d.classList.toggle("bad", r.qty > a || a <= 0); d.innerText = outAvailText(r, it); } } return outCount(); }
   else if (f === "match") { r.match = v; if (v) { r.on = true; outPickLot(r); } else r.on = false; }
   else r[f] = v;
   renderOutRows();
@@ -3383,47 +3393,57 @@ window.outScanPdf = async function (input) {
   finally { loading(false); }
 };
 window.saveOutScan = async function () {
-  const rows = outRows.filter((r) => r.on);
-  if (!rows.length) return toast("Tick at least one line");
-  if (rows.some((r) => !r.match)) return toast("Choose the product for every ticked line, or untick it");
-  if (rows.some((r) => !(r.qty > 0))) return toast("Enter a valid whole-number quantity");
-  // the same shade of the same product on two lines: check the total
-  const need = {};
-  rows.forEach((r) => { const k = r.match + "|" + r.lot; need[k] = (need[k] || 0) + r.qty; });
-  const over = rows.find((r) => need[r.match + "|" + r.lot] > outAvail(r));
-  if (over) { const it = inventory.find((i) => i.id === over.match); return toast(`Not enough stock for ${it ? it.name : over.name}: only ${outAvail(over)} there`); }
-  const lines = rows.map((r) => { const it = inventory.find((i) => i.id === r.match), c = outLotChoices(it).find((x) => x.id === r.lot);
-    return `• ${it.name}${it.size && it.size !== "-" ? " " + it.size : ""}${c && c.lot ? " [" + lotLabel(c.lot) + "]" : ""}: ${r.qty}${it.unit && it.unit !== "-" ? " " + it.unit : ""}`; });
-  if (!(await askConfirm(`Take these ${rows.length} line(s) out of stock?\n${lines.join("\n")}`))) return;
+  // lines without a product in stock, or with nothing left, are skipped; a line that asks for more than we have takes what is there
+  const ticked = outRows.filter((r) => r.on);
+  if (!ticked.length) return toast("Tick at least one line");
+  const left = {};   // what is still free in each shade / batch while the lines are added up
+  const plan = [];
+  let skipped = 0;
+  ticked.forEach((r) => {
+    if (!r.match || !(r.qty > 0)) { skipped++; return; }
+    const k = r.match + "|" + r.lot;
+    if (left[k] === undefined) left[k] = outAvail(r);
+    const take = Math.min(r.qty, left[k]);
+    if (take <= 0) { skipped++; return; }
+    left[k] -= take;
+    plan.push({ r, take });
+  });
+  if (!plan.length) return toast("Nothing in stock for the ticked lines");
+  const lines = plan.map(({ r, take }) => { const it = inventory.find((i) => i.id === r.match), c = outLotChoices(it).find((x) => x.id === r.lot);
+    return `• ${it.name}${it.size && it.size !== "-" ? " " + it.size : ""}${c && c.lot ? " [" + lotLabel(c.lot) + "]" : ""}: ${take}${it.unit && it.unit !== "-" ? " " + it.unit : ""}${take < r.qty ? ` (bill asks ${r.qty}, only ${take} in stock)` : ""}`; });
+  if (!(await askConfirm(`Take these ${plan.length} line(s) out of stock?\n${lines.join("\n")}${skipped ? `\n${skipped} line(s) will be skipped (not in stock).` : ""}`))) return;
   const user = displayName || contactOf(currentUser) || "Unknown";
-  let done = 0;
+  let done = 0, lessCount = 0;
   try {
     loading(true);
-    for (const r of rows) {
+    for (const { r, take } of plan) {
       const ref = doc(db, "companies", companyID, "inventory", r.match);
-      let ev = null;
+      let ev = null, took = 0;
       await runTransaction(db, async (tx) => {
+        ev = null; took = 0;
         const snap = await tx.get(ref);
-        if (!snap.exists()) throw new Error("A product you chose no longer exists. Choose again");
+        if (!snap.exists()) return;   // product was deleted meanwhile: skip this line
         const d = snap.data(), lots = JSON.parse(JSON.stringify(d.lots || {})), sum = lotSummary({ ...d, lots });
         let lot = null, lotText = "";
-        if (r.lot !== "_") { lot = lots[r.lot]; if (!lot) throw new Error("This shade / batch no longer exists. Choose again"); lot.qty = Number(lot.qty) || 0; lotText = " [" + lotLabel(lot, true) + "]"; }
+        if (r.lot !== "_") { lot = lots[r.lot]; if (!lot) return; lot.qty = Number(lot.qty) || 0; lotText = " [" + lotLabel(lot, true) + "]"; }
         const avail = lot ? lot.qty : sum.genQty;
-        if (avail < r.qty) throw new Error(`Only ${avail} of ${d.name}${lot ? " in " + lotLabel(lot) : ""} in stock now`);
-        const before = Number(d.qty) || 0, after = before - r.qty;
-        if (lot) lot.qty -= r.qty;
+        took = Math.min(take, avail);   // somebody may have sold some meanwhile: take what is left
+        if (took <= 0) return;
+        const before = Number(d.qty) || 0, after = before - took;
+        if (lot) lot.qty -= took;
         Object.keys(lots).forEach((k) => { if ((Number(lots[k].qty) || 0) <= 0 && (Number(lots[k].hold) || 0) <= 0 && !lots[k].keep && !lots[k].photo) delete lots[k]; });
         tx.update(ref, { qty: after, hold: Number(d.hold) || 0, broken: Number(d.broken) || 0, lots, lastOutAt: Date.now() });
         tx.set(doc(collection(db, "companies", companyID, "history")), {
-          action: `STOCK OUT (${outSource})` + lotText, qty: r.qty, item: d.name, itemId: r.match, user, time: serverTimestamp(), ...(outNote ? { note: outNote } : {})
+          action: `STOCK OUT (${outSource})` + lotText, qty: took, item: d.name, itemId: r.match, user, time: serverTimestamp(), ...(outNote ? { note: outNote } : {})
         });
         ev = [d.name, before, after, d.minQty];
       });
       if (ev) stockEvent(r.match, ev[0], ev[1], ev[2], ev[3]);
-      done++; outRows = outRows.filter((x) => x !== r);
+      if (took > 0) { done++; if (took < r.qty) lessCount++; } else skipped++;
+      outRows = outRows.filter((x) => x !== r);
     }
     window.closeOutScan();
-    toast(`Done: ${done} line(s) taken out of stock`);
+    toast(`Done: ${done} line(s) taken out of stock` + (lessCount ? `. ${lessCount} line(s) had less stock than the bill, so only the available quantity was taken` : "") + (skipped ? `. ${skipped} line(s) skipped (not in stock)` : ""));
   } catch (err) { console.error(err); toast(err.message + (done ? ` (${done} line(s) were saved and removed from this list)` : "")); renderOutRows(); }
   finally { loading(false); }
 };
