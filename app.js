@@ -1885,7 +1885,11 @@ const SORTS = {
   value: (a, b) => ((Number(b.qty) || 0) + (Number(b.hold) || 0)) * (Number(b.price) || 0) - ((Number(a.qty) || 0) + (Number(a.hold) || 0)) * (Number(a.price) || 0),
   cat: (a, b) => (a.category || "General").localeCompare(b.category || "General") || (a.name || "").localeCompare(b.name || "")
 };
+let sortDefaulted = false;
 function filteredItems() {
+  // the inventory opens sorted by Category (then name); the person can still pick another sort
+  const sortEl = $("sortBy");
+  if (sortEl && !sortDefaulted) { sortEl.value = "cat"; sortDefaulted = true; }
   const text = normalizeString($("search")?.value).toLowerCase();
   const cat = $("categoryFilter").value, stat = $("statusFilter") ? $("statusFilter").value : "ALL", sort = $("sortBy") ? $("sortBy").value : "name";
   const key = [text, cat, stat, sort].join("|");
