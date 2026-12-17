@@ -311,8 +311,8 @@ export function parseCards(items, images) {
 }
 /* </pdfpure> */
 
-// a PDF file -> { items, pages, scanned }
-export async function pdfItems(file, maxPages = 30) {
+// opens a PDF: its text pieces, and where each picture is drawn on which page
+async function openPdf(file, maxPages) {
   const lib = await loadPdfJs();
   const buf = await file.arrayBuffer();
   let doc;
@@ -331,7 +331,12 @@ export async function pdfItems(file, maxPages = 30) {
     // where each picture is drawn on the page
     try { (await pageImages(lib, page)).forEach((im) => images.push({ ...im, page: p, idx: images.length })); } catch (e) { console.warn("pictures in the PDF could not be found", e); }
   }
-  const pages = doc.numPages;
+  return { doc, items, images, pageOf, chars, pages: doc.numPages };
+}
+
+// a PDF file -> { items, pages, scanned }
+export async function pdfItems(file, maxPages = 30) {
+  const { doc, items, images, pageOf, chars, pages } = await openPdf(file, maxPages);
   let rows = null, photos = 0, photoError = "";
   let parseCardsUsed = false;
   if (chars >= 20) rows = parseCards(items, images);
@@ -344,15 +349,108 @@ export async function pdfItems(file, maxPages = 30) {
       catch (e) { console.warn("photo could not be taken from the PDF", e); photoError = photoError || (e && e.message) || String(e); }
       delete r.img;
     }
-  } else rows = chars < 20 ? [] : parseLines(toLines(items));
+  } else {
+    rows = chars < 20 ? [] : parseLines(toLines(items));
+    // a table with a small picture in each row: the picture drawn at the same height as the product's name
+    if (rows.length && images.length) {
+      const idx = matchPhotos(rows.map((r) => r.name), items, images), cache = {};
+      for (let k = 0; k < rows.length; k++) {
+        if (idx[k] < 0) continue;
+        const im = images[idx[k]];
+        try {
+          if (!(idx[k] in cache)) cache[idx[k]] = await withTimeout(imageFile(pageOf[im.page], im.name), 20000);
+          if (cache[idx[k]]) { rows[k].photo = cache[idx[k]]; photos++; } else photoError = photoError || "empty picture";
+        } catch (e) { console.warn("photo could not be taken from the PDF", e); photoError = photoError || (e && e.message) || String(e); }
+      }
+    }
+  }
   try { doc.destroy(); } catch (e) {}
   // cards: products in boxes beside pictures (read here, even when a photo could not be taken)
   const cards = !!rows && rows.length > 0 && images.length >= 2 && rows !== null && parseCardsUsed;
   return { items: rows, pages, scanned: chars < 20, photos, pictures: images.length, photoError, cards };
 }
+/* 🖼 pictures for products that were read from a table or by the AI (no picture position known):
+   find the line of the PDF that holds the product's name; the picture drawn at the same height (or just above /
+   below it) belongs to that product. A picture that more than one product would take (a logo, a letterhead) is left out. */
+export function matchPhotos(names, items, images) {
+  const pics = images.filter((im) => im.w >= 30 && im.h >= 20);
+  const out = names.map(() => -1);
+  if (!pics.length) return out;
+  const lines = toLines(items);
+  const tok = (s) => String(s || "").toLowerCase().split(/[^a-z0-9ऀ-ॿ]+/).filter((w) => w.length > 1);
+  const lt = lines.map((l) => tok(l.cells.map((c) => c.text).join(" ")));
+  const has = (set, w) => set.some((h) => h === w || (w.length > 3 && h.length > 3 && (h.startsWith(w) || w.startsWith(h))));
+  const found = names.map((n) => {
+    const want = tok(n);
+    if (!want.length) return null;
+    let best = null;
+    const tryLine = (i, set, span) => {
+      const hit = want.filter((w) => has(set, w)).length, score = hit / want.length;
+      if (score < 0.6 || (want.length === 1 && score < 1)) return;
+      if (!best || score > best.score + 1e-9 || (Math.abs(score - best.score) < 1e-9 && span < best.span)) best = { i, score, span };
+    };
+    lines.forEach((l, i) => {
+      tryLine(i, lt[i], 1);
+      // a long name wrapped onto the next line
+      const nx = lines[i + 1];
+      if (nx && nx.page === l.page && Math.abs(l.y - nx.y) < 40) tryLine(i, lt[i].concat(lt[i + 1]), 2);
+    });
+    if (!best) return null;
+    // the piece of the line (one column / one box) that holds the name: two boxes side by side share one line
+    const line = lines[best.i], mine = new Set(want);
+    let cell = line.cells[0], cs = -1;
+    line.cells.forEach((c) => { const sc = tok(c.text).filter((w) => [...mine].some((x) => has([w], x))).length; if (sc > cs) { cs = sc; cell = c; } });
+    return { line, mid: cell ? cell.mid : 0 };
+  });
+  const pick = found.map((f) => {
+    if (!f) return null;
+    const { line, mid } = f;
+    const here = pics.filter((im) => im.page === line.page);
+    // how far the name is to the left / right of a picture (0 = right above or below it)
+    const dx = (im) => (mid >= im.x && mid <= im.x + im.w ? 0 : Math.min(Math.abs(mid - im.x), Math.abs(mid - (im.x + im.w))));
+    let best = null, bd = Infinity;
+    here.forEach((im) => {
+      const pad = Math.max(10, im.h * 0.35);
+      if (line.y < im.y - pad || line.y > im.y + im.h + pad) return;
+      const cost = Math.abs(line.y - (im.y + im.h / 2)) + 2 * dx(im);
+      if (cost < bd) { bd = cost; best = im; }
+    });
+    if (!best) {
+      // a name written right under or above its picture (catalogue pages)
+      here.forEach((im) => {
+        const gap = line.y < im.y ? im.y - line.y : line.y - (im.y + im.h);
+        if (dx(im) <= 20 && gap <= Math.max(60, im.h * 0.9) && gap + dx(im) < bd) { bd = gap + dx(im); best = im; }
+      });
+    }
+    return best;
+  });
+  const users = {};
+  pick.forEach((im, k) => { if (im) (users[im.idx] = users[im.idx] || new Set()).add(String(names[k]).toLowerCase().trim()); });
+  pick.forEach((im, k) => { out[k] = im && users[im.idx].size === 1 ? im.idx : -1; });
+  return out;
+}
+// the pictures of a PDF for products read some other way (the AI, a table): { photos: [File|null per name], pictures, error }
+export async function pdfPhotos(file, names, maxPages = 30) {
+  const { doc, items, images, pageOf } = await openPdf(file, maxPages);
+  const photos = names.map(() => null);
+  let error = "";
+  try {
+    const idx = matchPhotos(names, items, images), cache = {};
+    for (let k = 0; k < names.length; k++) {
+      if (idx[k] < 0) continue;
+      const im = images[idx[k]];
+      try {
+        if (!(idx[k] in cache)) cache[idx[k]] = await withTimeout(imageFile(pageOf[im.page], im.name), 20000);
+        photos[k] = cache[idx[k]] || null;
+        if (!photos[k]) error = error || "empty picture";
+      } catch (e) { console.warn("photo could not be taken from the PDF", e); error = error || (e && e.message) || String(e); }
+    }
+  } finally { try { doc.destroy(); } catch (e) {} }
+  return { photos, pictures: images.length, error };
+}
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("the picture took too long to open")), ms))]);
 // pictures drawn on a page: name and box (in the same units as the text positions)
-async function pageImages(lib, page) {
+export async function pageImages(lib, page) {
   const ops = await page.getOperatorList(), O = lib.OPS, out = [];
   let m = [1, 0, 0, 1, 0, 0];
   const stack = [], mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
@@ -361,6 +459,11 @@ async function pageImages(lib, page) {
     if (fn === O.save) stack.push(m);
     else if (fn === O.restore) m = stack.pop() || m;
     else if (fn === O.transform) m = mul(m, a);
+    // pictures inside a nested layer (a form or a group, common in PDFs from Word, Excel, Google and billing software) are placed by that layer's matrix too
+    else if (fn === O.paintFormXObjectBegin) { stack.push(m); if (a && a[0] && a[0].length === 6) m = mul(m, a[0]); }
+    else if (fn === O.paintFormXObjectEnd) m = stack.pop() || m;
+    else if (O.beginGroup !== undefined && fn === O.beginGroup) stack.push(m);
+    else if (O.endGroup !== undefined && fn === O.endGroup) m = stack.pop() || m;
     else if ((fn === O.paintImageXObject || fn === O.paintJpegXObject) && typeof a[0] === "string") {
       const xs = [m[4], m[4] + m[0], m[4] + m[2], m[4] + m[0] + m[2]], ys = [m[5], m[5] + m[1], m[5] + m[3], m[5] + m[1] + m[3]];
       out.push({ name: a[0], x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) });
