@@ -20,7 +20,7 @@ import { initShop, lotSummary, lotLabel, tileInfo, attDays, shiftFor, hm, SHOP_D
 import { initMarketing } from "./marketing.js?v=20261212-6";
 import { initUI, stockStatus } from "./ui.js?v=20261212-6";
 import { initStudio } from "./studio.js?v=20261212-6";
-import { pdfItems, parseOcrLines } from "./pdfstock.js?v=20261212-6";
+import { pdfItems, pdfPhotos, parseOcrLines } from "./pdfstock.js?v=20261217-1";
 
 const firebaseConfig = {
   apiKey: "AIzaSyA5T82D_9QzJZjCRS7_xU47TQJ9a8RKpOo",
@@ -3171,12 +3171,24 @@ window.scanItemsPdf = async function (input) {
     }
     if (await enquiry.aiOn()) {
       const r = await enquiry.readPdf(await fileBase64(file), scanPrompt("This PDF"), 8000);
-      if (!showScanResult(r, "📄 " + file.name, "PDF")) toast("No products could be read from this PDF.");
+      let note = "📄 " + file.name;
+      // the pictures in the PDF go with the products the AI read (matched by the product's name and its place on the page)
+      try {
+        const names = r && Array.isArray(r.items) ? r.items.map((x) => (x && x.name) || "") : [];
+        if (names.some(Boolean)) {
+          const got = await pdfPhotos(file, names);
+          let n = 0;
+          got.photos.forEach((ph, k) => { if (ph && r.items[k]) { r.items[k].photo = ph; n++; } });
+          if (n) note += ` · ${n} photo(s) found in the PDF`;
+          else if (got.pictures) note += ` · ⚠️ The PDF has ${got.pictures} picture(s), but none could be matched to a product${got.error ? " (" + got.error + ")" : ""}. Add the photos by hand.`;
+        }
+      } catch (e) { console.warn("PDF photos", e); }
+      if (!showScanResult(r, note, "PDF")) toast("No products could be read from this PDF.");
       return;
     }
     const r = local || await pdfItems(file);
     if (r.scanned) return toast("This PDF is a scanned picture with no text inside. Upload a PDF made by your billing software, or take a photo instead.");
-    if (!showScanResult({ items: r.items }, `📄 ${file.name} · ${r.items.length} lines read. Please check every line.`, "PDF")) toast("No product lines were found in this PDF. It needs a table with the product name and quantity or rate.");
+    if (!showScanResult({ items: r.items }, `📄 ${file.name} · ${r.items.length} lines read${r.photos ? `, ${r.photos} photo(s) found` : ""}. Please check every line.`, "PDF")) toast("No product lines were found in this PDF. It needs a table with the product name and quantity or rate.");
   } catch (err) { console.error(err); toast(err.message); }
   finally { loading(false); }
 };
@@ -3630,3 +3642,55 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); (els[i + 1] || els[0]).focus(); }
   if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); (els[i - 1] || els[els.length - 1]).focus(); }
 });
+
+
+/* ---------- ▾ CHOOSE AN EXISTING CATEGORY / SIZE / UNIT (Add Product) ----------
+   A small arrow inside each of the three boxes lists the values that products already have; a tap fills that box. */
+function setupExistingValuePickers() {
+  if (!document.getElementById("sugStyle")) {
+    const st = document.createElement("style"); st.id = "sugStyle";
+    st.textContent = `.sug-box{position:relative;display:block;width:100%}
+.sug-box>input{width:100%;box-sizing:border-box;padding-right:38px}
+.sug-arrow{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer;font-size:16px;line-height:1;display:grid;place-items:center;opacity:.75;padding:0}
+.sug-arrow:hover,.sug-arrow:focus-visible{background:rgba(127,127,127,.18);opacity:1}
+.sug-pop{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;max-height:220px;overflow-y:auto;background:var(--surface,#fff);color:var(--text,#222);border:1px solid var(--border,#cfd6dd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:4px}
+.sug-pop button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:transparent;color:inherit;padding:8px 10px;border-radius:7px;font:inherit;font-size:.9rem;cursor:pointer}
+.sug-pop button:hover,.sug-pop button:focus-visible{background:rgba(127,127,127,.16)}
+.sug-pop small{opacity:.6;white-space:nowrap}
+.sug-empty{padding:8px 10px;opacity:.7;font-size:.85rem}`;
+    document.head.appendChild(st);
+  }
+  [["itemCategory", (i) => i.category, "category"], ["itemSize", (i) => i.size, "size"], ["itemUnit", (i) => i.unit, "unit"]].forEach(([id, get, word]) => {
+    const inp = document.getElementById(id);
+    if (!inp || inp.dataset.sug) return;
+    inp.dataset.sug = "1";
+    const box = document.createElement("span"); box.className = "sug-box";
+    inp.parentNode.insertBefore(box, inp); box.appendChild(inp);
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "sug-arrow"; btn.textContent = "▾";
+    btn.title = `Choose an existing ${word}`; btn.setAttribute("aria-label", btn.title); btn.setAttribute("aria-haspopup", "listbox");
+    box.appendChild(btn);
+    let pop = null;
+    const close = () => { if (pop) { pop.remove(); pop = null; } };
+    const open = () => {
+      close();
+      const counts = {};
+      inventory.forEach((i) => { const v = normalizeString(get(i)); if (v && v !== "-") counts[v] = (counts[v] || 0) + 1; });
+      const vals = Object.keys(counts).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      pop = document.createElement("div"); pop.className = "sug-pop"; pop.setAttribute("role", "listbox");
+      pop.innerHTML = vals.length
+        ? vals.map((v, k) => `<button type="button" role="option" data-k="${k}"><span>${escapeHTML(v)}</span><small>${counts[v]} item${counts[v] > 1 ? "s" : ""}</small></button>`).join("")
+        : `<div class="sug-empty">No ${word} is saved in any product yet.</div>`;
+      pop.addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-k]"); if (!b) return;
+        inp.value = vals[Number(b.dataset.k)];
+        inp.dispatchEvent(new Event("input", { bubbles: true }));
+        close(); inp.focus();
+      });
+      box.appendChild(pop);
+    };
+    btn.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); pop ? close() : open(); });
+    document.addEventListener("click", (e) => { if (pop && !box.contains(e.target)) close(); });
+    inp.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  });
+}
+try { setupExistingValuePickers(); } catch (e) { console.warn("pickers", e); }
